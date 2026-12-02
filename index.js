@@ -8,6 +8,7 @@ const { createEconomy } = require('./lib/economy');
 const { createTrivia } = require('./lib/trivia');
 const { createDaily } = require('./lib/daily');
 const { createSubmissions } = require('./lib/submissions');
+const { createShop } = require('./lib/shop');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 
@@ -27,6 +28,7 @@ const economy = createEconomy(db);
 const ctx = {
 	db,
 	economy,
+	shop: createShop(db, { economy }),
 	trivia,
 	daily: createDaily(db, { trivia, economy }),
 	submissions: createSubmissions(db, { trivia, economy }),

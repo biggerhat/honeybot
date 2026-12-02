@@ -15,6 +15,7 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/slots bet` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot |
 | `/jackpot` | The current jackpot and the pay table |
 | `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |
+| `/shop list`, `buy`, `equip` | Spend Soulstones on titles that show beside your name on `/balance` and `/leaderboard`; half of every purchase feeds the jackpot |
 | `/trivia play [category]` | Anyone can answer for 30s; correct answers earn points and Soulstones (more for harder and faster) |
 | `/trivia submit` | Suggest a question; earns Soulstones if an admin approves it |
 | `/trivia stats [user]`, `/trivia leaderboard` | Trivia records, including the daily streak |
