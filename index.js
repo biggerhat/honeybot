@@ -10,6 +10,11 @@ const { createDaily } = require('./lib/daily');
 const { createSubmissions } = require('./lib/submissions');
 const { createShop } = require('./lib/shop');
 const { createProfiles } = require('./lib/profile');
+const { createStakes } = require('./lib/stakes');
+const { createSettings } = require('./lib/settings');
+const { createSeasons } = require('./lib/seasons');
+const { createStats } = require('./lib/stats');
+const { createAlerts } = require('./lib/alerts');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 
@@ -31,26 +36,45 @@ const ctx = {
 	economy,
 	shop: createShop(db, { economy }),
 	profiles: createProfiles(db),
+	stakes: createStakes(db, economy),
+	settings: createSettings(db),
+	seasons: createSeasons(db, economy),
+	stats: createStats(db),
+	alerts: null,
 	trivia,
 	daily: createDaily(db, { trivia, economy }),
 	submissions: createSubmissions(db, { trivia, economy }),
 	busy: new Set(),
 };
+// Anything still escrowed means the bot died mid-game: give those stakes back before anyone plays.
+const refunded = ctx.stakes.recover();
+if (refunded.length > 0) console.log(`Refunded ${refunded.length} unfinished game stake(s).`);
 const commands = loadCommands();
+const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack']);
 const cooldowns = new Map();
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
+ctx.alerts = createAlerts(client, process.env.ALERT_CHANNEL_ID);
+process.on('unhandledRejection', (err) => {
+	console.error('Unhandled rejection:', err);
+	ctx.alerts.error('unhandled rejection', err);
+});
+
 let schedulerTimer;
 client.once(Events.ClientReady, (c) => {
 	console.log(`Logged in as ${c.user.tag} (${commands.size} commands)`);
+	if (refunded.length > 0) ctx.alerts.notice('startup', `Refunded ${refunded.length} unfinished game stake(s) after a restart.`);
 	schedulerTimer = startScheduler(client, ctx);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
 	// Daily trivia answer buttons are persistent (stored in the database), so they are not tied to a command.
 	if (interaction.isButton() && interaction.customId.startsWith('daily:')) {
-		return handleDailyButton(interaction, ctx).catch((err) => console.error('Daily button failed:', err));
+		return handleDailyButton(interaction, ctx).catch((err) => {
+			console.error('Daily button failed:', err);
+			ctx.alerts.error('daily button', err);
+		});
 	}
 
 	const command = commands.get(interaction.commandName);
@@ -67,12 +91,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		if (Date.now() - last < COOLDOWN_MS) {
 			return await interaction.reply({ content: 'Slow down a moment.', flags: MessageFlags.Ephemeral });
 		}
+		const only = ctx.settings.casinoChannel(interaction.guildId);
+		if (only && GAME_COMMANDS.has(command.data.name) && interaction.channelId !== only && interaction.channel?.parentId !== only) {
+			return await interaction.reply({ content: `Games are played in <#${only}>.`, flags: MessageFlags.Ephemeral });
+		}
 		cooldowns.set(interaction.user.id, Date.now());
 
 		await command.execute(interaction, ctx);
 	}
 	catch (err) {
 		console.error(`/${interaction.commandName} failed:`, err);
+		ctx.alerts.error(`/${interaction.commandName}`, err);
 		if (interaction.isAutocomplete()) return;
 		const payload = { content: 'Something went wrong. Your Soulstones are safe.', flags: MessageFlags.Ephemeral };
 		await (interaction.replied || interaction.deferred ? interaction.followUp(payload) : interaction.reply(payload)).catch(() => null);

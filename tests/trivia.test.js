@@ -131,3 +131,33 @@ test('sync adds new generated questions and retires ones that disappear, keeping
 	assert.equal(trivia.sync(SOURCE, first).revived, 1);
 	assert.ok(trivia.ask('g'));
 });
+
+test('keyword, master, totem and upgrade questions are well formed and never offer a false answer as true', () => {
+	const kw = (name) => ({ game_mode_type: 'standard', name });
+	const cast = [
+		character('Boss', 'Guild', { station: 'master', slug: 'boss', keywords: [kw('Gamin'), kw('Witch')], totem_slug: 'pet' }),
+		character('Pet', 'Guild', { slug: 'pet', keywords: [kw('Beast')] }),
+		character('Grunt', 'Guild', { slug: 'grunt', keywords: [kw('Soldier')] }),
+		character('Mook', 'Guild', { slug: 'mook', keywords: [kw('Hired')] }),
+		character('Drone', 'Guild', { slug: 'drone', keywords: [kw('Guild Guard')] }),
+		character('Other', 'Outcasts', { slug: 'other', station: 'master', keywords: [kw('Mercenary')] }),
+		character('Ghost', 'Neverborn', { slug: 'ghost' }),
+		character('Frog', 'Bayou', { slug: 'frog' }),
+	];
+	const upgrades = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => ({ game_mode_type: 'standard', name: `Up ${i}`, faction_label: f, type_label: ['Gear', 'Aspect', 'Style', 'Luxury'][i] }));
+	const qs = buildQuestions(cast, upgrades);
+
+	const keyword = qs.find((q) => q.text === 'Which of these is a keyword of Boss?');
+	assert.ok(['Gamin', 'Witch'].includes(keyword.choices[keyword.answer_index]));
+	assert.equal(keyword.choices.filter((c) => ['Gamin', 'Witch'].includes(c)).length, 1);
+
+	const master = qs.find((q) => q.text === 'Which of these is a Master of the Guild faction?');
+	assert.equal(master.choices[master.answer_index], 'Boss');
+	assert.ok(qs.some((q) => q.text === 'Which model is the Totem of Boss?') === false, 'needs 3 other totems');
+
+	const upgrade = qs.find((q) => q.text === 'Which faction can use the upgrade Up 1?');
+	assert.equal(upgrade.choices[upgrade.answer_index], 'Outcasts');
+	assert.ok(qs.some((q) => q.text === 'What type of upgrade is Up 2?'));
+	assert.deepEqual(qs, buildQuestions(cast, upgrades));
+	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
+});

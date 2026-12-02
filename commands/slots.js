@@ -48,18 +48,19 @@ module.exports = {
 			let color = COLORS.lose;
 			if (result.kind === 'jackpot' && bet >= JACKPOT_MIN_BET) {
 				won = economy.winJackpot(guildId, user.id);
+				stake.settle(0, 'slots:win');
 				headline = `🎉 JACKPOT! ${user} wins ${money(won)}!`;
 				color = COLORS.gold;
 			}
 			else if (result.kind === 'jackpot') {
 				won = bet * PAYTABLE.soulstoneTriple;
-				economy.adjust(guildId, user.id, won, 'slots:win');
+				stake.settle(won, 'slots:win');
 				headline = `Three Red Jokers! Bet ${money(JACKPOT_MIN_BET)}+ to win the jackpot. Paid ${money(won)}.`;
 				color = COLORS.win;
 			}
 			else {
 				won = payout(result, bet);
-				if (won > 0) economy.adjust(guildId, user.id, won, 'slots:win');
+				stake.settle(won, 'slots:win');
 				if (result.kind === 'pair') headline = `A pair! Paid ${money(won)}.`;
 				if (result.kind === 'triple') headline = `Three of a kind! Paid ${money(won)}.`;
 				if (result.kind === 'triple-soulstone') headline = `Three Soulstones! Paid ${money(won)}.`;

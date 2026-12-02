@@ -52,7 +52,7 @@ module.exports = {
 			try {
 				const outcome = resolveFlip(bestOf(cards), house);
 				const payout = flipPayout(outcome, bet);
-				if (payout > 0) economy.adjust(guildId, user.id, payout, `flip:${outcome}`);
+				stake.settle(payout, `flip:${outcome}`);
 				const balance = economy.balance(guildId, user.id);
 				const change = payout - bet - (cards.length > 1 ? cost : 0);
 				const embed = board(note)
