@@ -77,7 +77,9 @@ The bot only makes outbound connections, so it needs no domain, port or SSL. Use
 3. Run once by hand: `npm ci --omit=dev && npm run deploy && npm run import:questions`.
 4. **Processes tab > Add background process** (on the server or the site): name `honeybot`, command `node index.js`, working directory `/home/forge/honeybot`, user `forge`, 1 process. Forge still names the Supervisor program `daemon-<id>`; note the id.
 5. **Scheduler tab:** `cd /home/forge/honeybot && npm run backup` daily at 03:15, user `forge`. Copy `/home/forge/honeybot-data/backups` off the server too.
-6. **Deploy script:** paste `deploy/forge.sh` and set `DAEMON` to `daemon-<id>` from step 4. It pulls, installs, re-registers the slash commands and restarts the process.
+6. **Tell the script which process to restart:** add `SUPERVISOR_PROGRAM=daemon-<id>` to `.env` (Forge's id for the process; `sudo supervisorctl status` lists it).
+7. **Updating:** from `/home/forge/honeybot` run `npm run update`. It pulls `main`, installs, takes a backup, re-registers the slash commands, restarts the process and shows the last log lines. For a shortcut, add `alias honeybot-update='cd /home/forge/honeybot && npm run update'` to `~/.bashrc`. To deploy from Forge's **Deploy Now** button instead, paste `deploy/forge.sh` into the site's deploy script.
+8. After a PR that changes the trivia generator, run `npm run import:questions` once.
 
 Stop any other copy of the bot (your dev machine) before starting the server one: two instances on the same token answer every command twice.
 
