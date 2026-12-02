@@ -7,5 +7,11 @@ module.exports = {
 		env: {
 			NODE_ENV: 'production',
 		},
+	}, {
+		name: 'honeybot-backup',
+		script: 'scripts/backup.js',
+		cron_restart: '15 3 * * *',
+		autorestart: false,
+		watch: false,
 	}],
 };
