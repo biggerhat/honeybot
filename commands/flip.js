@@ -5,6 +5,7 @@ const { COLORS, MIN_BET, MAX_BET, GAME_TIMEOUT_MS } = require('../lib/constants'
 const { FateDeck, formatCard, bestOf } = require('../lib/deck');
 const { resolveFlip, flipPayout, cheatCost } = require('../lib/games');
 const { InsufficientFunds } = require('../lib/economy');
+const { takeStake } = require('../lib/casino');
 const { money } = require('../lib/ui');
 
 const OUTCOME = {
@@ -26,21 +27,13 @@ module.exports = {
 		.setDescription('Cheat Fate: beat the House\'s card. Pay to flip a second card and keep the better one')
 		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
-	async execute(interaction, { economy, busy }) {
+	async execute(interaction, ctx) {
+		const { economy } = ctx;
 		const { guildId, user } = interaction;
 		const bet = interaction.options.getInteger('bet', true);
 
-		const lock = `${guildId}:${user.id}`;
-		if (busy.has(lock)) return interaction.reply({ content: 'Finish your current game first.', flags: MessageFlags.Ephemeral });
-
-		try {
-			economy.adjust(guildId, user.id, -bet, 'flip:bet');
-		}
-		catch (err) {
-			if (!(err instanceof InsufficientFunds)) throw err;
-			return interaction.reply({ content: `You only have ${money(err.balance)}.`, flags: MessageFlags.Ephemeral });
-		}
-		busy.add(lock);
+		const stake = await takeStake(interaction, ctx, bet, 'flip:bet');
+		if (!stake) return;
 
 		const deck = new FateDeck();
 		const cards = [deck.draw()];
@@ -69,7 +62,7 @@ module.exports = {
 				await message.edit({ embeds: [embed], components: [buttons(cost, true)] });
 			}
 			finally {
-				busy.delete(lock);
+				stake.release();
 			}
 		}
 
@@ -84,6 +77,7 @@ module.exports = {
 			if (i.customId === 'flip:cheat') {
 				try {
 					economy.adjust(guildId, user.id, -cost, 'flip:cheat');
+					economy.feedJackpot(guildId, cost);
 					cards.push(deck.draw());
 					note = `\n\n🃏 You cheated Fate for ${money(cost)} and kept the better card.`;
 				}

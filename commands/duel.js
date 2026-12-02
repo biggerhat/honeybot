@@ -46,7 +46,7 @@ module.exports = {
 		const invite = new EmbedBuilder()
 			.setColor(COLORS.gold)
 			.setTitle('A Fate duel')
-			.setDescription(`${user} challenges ${opponent} for ${money(bet)} each.\nHighest card takes the pot (the House keeps ${Math.round(DUEL_CUT * 100)}%).`);
+			.setDescription(`${user} challenges ${opponent} for ${money(bet)} each.\nHighest card takes the pot (${Math.round(DUEL_CUT * 100)}% feeds the jackpot).`);
 
 		const reply = await interaction.reply({ content: `${opponent}`, embeds: [invite], components: [row()], withResponse: true });
 		const message = reply.resource.message;
@@ -97,6 +97,7 @@ module.exports = {
 				else {
 					const prize = duelPayout(pot);
 					economy.adjust(guildId, players[winner].id, prize, 'duel:win');
+					economy.feedJackpot(guildId, pot - prize);
 					result.setColor(COLORS.win).setDescription(`${players[winner]} wins ${money(prize)}!`);
 				}
 				await i.update({ content: '', embeds: [result], components: [row(true)] });
