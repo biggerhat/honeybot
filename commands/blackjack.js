@@ -64,7 +64,7 @@ module.exports = {
 				if (!handValue(player).bust && !handValue(player).blackjack) dealerPlay(deck, dealer);
 				const outcome = settle(player, dealer);
 				const back = payout(outcome, bet);
-				if (back > 0) economy.adjust(guildId, user.id, back, `blackjack:${outcome}`);
+				stake.settle(back, `blackjack:${outcome}`);
 				const net = back - bet;
 				const embed = board(true)
 					.setColor(OUTCOME[outcome].color)
@@ -101,7 +101,7 @@ module.exports = {
 			let note = '';
 			if (i.customId === 'bj:double') {
 				try {
-					economy.adjust(guildId, user.id, -bet, 'blackjack:double');
+					stake.topUp(bet, 'blackjack:double');
 				}
 				catch (err) {
 					if (!(err instanceof InsufficientFunds)) throw err;

@@ -9,7 +9,8 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | Command | What it does |
 |---|---|
 | `/daily` | Collect Soulstones once per UTC day; consecutive days build a streak bonus |
-| `/balance [user]`, `/leaderboard` | Wallet and rank; the richest players |
+| `/stats [user]` | Casino record per game (rounds, wagered, net), biggest win, jackpots, trivia and streak |
+| `/balance [user]`, `/leaderboard [weekly]` | Wallet and rank; the richest players |
 | `/flip bet` | Cheat Fate: beat the House's card. Pay half your bet to flip a second card and keep the better one. Red Joker beats everything, Black Joker loses to everything, ties push |
 | `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). The Red Joker is a wild Ace; the Black Joker busts whoever draws it, dealer included |
 | `/slots bet [ticket]` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot. `ticket:true` spends a Jackpot ticket for a free 10-Soulstone spin |
@@ -17,6 +18,7 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |
 | `/shop list`, `buy`, `equip`, `unequip`, `mine` | Titles, embed colors, slot reel themes, blackjack card backs, a Victory-line unlock and consumables. Half of all spending feeds the jackpot |
 | `/profile blurb`, `winline` | A line on your `/balance`; a line shouted when you win big (needs the unlock) |
+| `/casinoadmin channel`, `anywhere` | Manage Server only: restrict slots, blackjack, flip and duel to one channel (or lift it) |
 | `/casinoadmin clear-profile user` | Manage Server only: remove someone's blurb and victory line |
 | `/give user amount` | Gift Soulstones (500 per day per sender) |
 | `/trivia fifty` | Spend a 50/50 to hide two wrong answers on today's daily question (half points) |
@@ -29,9 +31,15 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 
 **Consumables:** Streak shield (saves a `/daily` or daily-trivia streak across one missed day, used automatically), Trivia 50/50 and Jackpot ticket. At most 5 of each.
 
+**Weekly season:** `/leaderboard weekly:true` ranks net winnings this UTC week (gifts, shop spending and the welcome grant don't count). Each Monday the top 3 of the previous week are paid 200/100/50 and announced in the casino channel (or the daily trivia channel). Servers with neither channel configured are skipped.
+
+**Crash safety:** every stake in a game is an open row in the `stakes` table until the game pays out. If the bot dies mid-game, the next start refunds them (the log says `Refunded N unfinished game stake(s)`).
+
+**Error alerts:** set `ALERT_CHANNEL_ID` in `.env` and failures and restart notices are posted there (one per topic per minute).
+
 **Jackpot:** one pot per server, seeded at 100. It is fed by 8% of every slot spin, Cheat Fate fees and the duel cut, and is reseeded after a win.
 
-**Question sources:** the hand-written set in `data/questions.json`, questions generated from the BiggerHat character API (`npm run import:questions`, about 1,600 faction and stat questions, re-runnable: changed ones are retired, not deleted) and community submissions. With no category chosen, a category is picked first so the big generated set doesn't drown out the rest.
+**Question sources:** the hand-written set in `data/questions.json`, questions generated from the BiggerHat character API (`npm run import:questions`, about 2,700 faction, stat, keyword, Master/Totem and upgrade questions, re-runnable: changed ones are retired, not deleted) and community submissions. With no category chosen, a category is picked first so the big generated set doesn't drown out the rest.
 
 ## Setup
 
@@ -72,6 +80,6 @@ npm run lint
 - **Review the hand-written trivia questions** (they are tagged `M3E`; the BiggerHat data is 4th edition, so check rules answers such as the Joker values against the current edition).
 - Daily trivia posts at an hour in **UTC** (set with `/triviaadmin channel hour:`); there are no per-server time zones yet.
 - Backups stay on the same machine unless you copy them elsewhere.
-- Stakes are escrowed in the database. If the process dies mid-game, an in-flight stake is lost (the ledger shows it as a `*:bet` / `duel:stake` with no payout).
+- A slots stake that is refunded after a crash has already fed 8% to the jackpot, so a crash adds a few Soulstones to the pot.
 - Game tuning (cheat cost, duel cut, jackpot, daily amounts) lives in `lib/constants.js`.
 - Ideas: blackjack splits, a multi-player poker table, a bank/loans, shop items to spend Soulstones on, more generated question types (keywords, upgrades).
