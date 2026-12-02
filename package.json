@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "import:questions": "node scripts/import-biggerhat.js",
     "backup": "node scripts/backup.js",
+    "update": "bash deploy/forge.sh",
     "pm2:start": "pm2 start pm2.config.js",
     "pm2:restart": "pm2 restart honeybot",
     "pm2:logs": "pm2 logs honeybot"
