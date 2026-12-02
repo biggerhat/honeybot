@@ -12,16 +12,22 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/balance [user]`, `/leaderboard` | Wallet and rank; the richest players |
 | `/flip bet` | Cheat Fate: beat the House's card. Pay half your bet to flip a second card and keep the better one. Red Joker beats everything, Black Joker loses to everything, ties push |
 | `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). The Red Joker is a wild Ace; the Black Joker busts whoever draws it, dealer included |
-| `/slots bet` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot |
+| `/slots bet [ticket]` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot. `ticket:true` spends a Jackpot ticket for a free 10-Soulstone spin |
 | `/jackpot` | The current jackpot and the pay table |
 | `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |
-| `/shop list`, `buy`, `equip` | Spend Soulstones on titles that show beside your name on `/balance` and `/leaderboard`; half of every purchase feeds the jackpot |
+| `/shop list`, `buy`, `equip`, `unequip`, `mine` | Titles, embed colors, slot reel themes, blackjack card backs, a Victory-line unlock and consumables. Half of all spending feeds the jackpot |
+| `/profile blurb`, `winline` | A line on your `/balance`; a line shouted when you win big (needs the unlock) |
+| `/casinoadmin clear-profile user` | Manage Server only: remove someone's blurb and victory line |
+| `/give user amount` | Gift Soulstones (500 per day per sender) |
+| `/trivia fifty` | Spend a 50/50 to hide two wrong answers on today's daily question (half points) |
 | `/trivia play [category]` | Anyone can answer for 30s; correct answers earn points and Soulstones (more for harder and faster) |
 | `/trivia submit` | Suggest a question; earns Soulstones if an admin approves it |
 | `/trivia stats [user]`, `/trivia leaderboard` | Trivia records, including the daily streak |
 | `/triviaadmin ...` | Manage Server only: `channel` (daily question + UTC hour), `off`, `post-now`, `review` (approve/reject submissions), `disable`/`enable` (by the Q# in the footer), `status` |
 
 **Daily trivia:** with a channel set, the bot posts one question a day. Everyone gets one try with no time limit; the previous question closes and reveals its answer when the next is posted. Answering correctly on consecutive days builds a streak bonus. Rounds are stored in the database, so the buttons survive restarts.
+
+**Consumables:** Streak shield (saves a `/daily` or daily-trivia streak across one missed day, used automatically), Trivia 50/50 and Jackpot ticket. At most 5 of each.
 
 **Jackpot:** one pot per server, seeded at 100. It is fed by 8% of every slot spin, Cheat Fate fees and the duel cut, and is reseeded after a win.
 

@@ -36,6 +36,7 @@ module.exports = {
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
+		const cardBack = ctx.shop.worn(guildId, user.id).cardback?.glyph ?? '🂠';
 		const baseBet = interaction.options.getInteger('bet', true);
 
 		const stake = await takeStake(interaction, ctx, baseBet, 'blackjack:bet');
@@ -52,7 +53,7 @@ module.exports = {
 			.setTitle('Fate blackjack')
 			.setDescription([
 				`${user} bets ${money(bet)}`,
-				`**Dealer:** ${reveal ? describe(dealer) : `${formatCard(dealer[0])}  🂠`}`,
+				`**Dealer:** ${reveal ? describe(dealer) : `${formatCard(dealer[0])}  ${cardBack}`}`,
 				`**You:** ${describe(player)}`,
 			].join('\n\n'));
 

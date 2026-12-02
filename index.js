@@ -9,6 +9,7 @@ const { createTrivia } = require('./lib/trivia');
 const { createDaily } = require('./lib/daily');
 const { createSubmissions } = require('./lib/submissions');
 const { createShop } = require('./lib/shop');
+const { createProfiles } = require('./lib/profile');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 
@@ -29,6 +30,7 @@ const ctx = {
 	db,
 	economy,
 	shop: createShop(db, { economy }),
+	profiles: createProfiles(db),
 	trivia,
 	daily: createDaily(db, { trivia, economy }),
 	submissions: createSubmissions(db, { trivia, economy }),
