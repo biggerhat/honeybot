@@ -60,6 +60,26 @@ All state is one SQLite file (`data/honeybot.sqlite`, or `DATABASE_PATH`) on the
 
 **Backups:** `npm run backup` writes a consistent copy to `data/backups/honeybot-YYYY-MM-DD.sqlite` (override with `BACKUP_DIR`) and keeps the last 14. `pm2:start` also schedules it nightly at 03:15 server time. Copy that folder off the machine for real safety. To restore, stop the bot, copy a backup over `data/honeybot.sqlite` (delete any `-wal`/`-shm` files next to it), and start it again.
 
+## Deploying on Laravel Forge
+
+The bot only makes outbound connections, so it needs no domain, port or SSL. Use a background process (Forge runs it under Supervisor), not pm2: one process manager per machine.
+
+1. On the server, check `node -v` (20 or newer), then clone the repo to `/home/forge/honeybot` (or create a git site pointed at it with zero-downtime deployments **off**).
+2. Put the config in the site's environment (or `/home/forge/honeybot/.env`), keeping the data **outside** the checkout:
+   ```
+   DISCORD_TOKEN=...
+   DISCORD_CLIENT_ID=...
+   DATABASE_PATH=/home/forge/honeybot-data/honeybot.sqlite
+   BACKUP_DIR=/home/forge/honeybot-data/backups
+   ALERT_CHANNEL_ID=            # optional
+   ```
+3. Run once by hand: `npm ci --omit=dev && npm run deploy && npm run import:questions`.
+4. **Processes tab > Add background process** (on the server or the site): name `honeybot`, command `node index.js`, working directory `/home/forge/honeybot`, user `forge`, 1 process. Forge still names the Supervisor program `daemon-<id>`; note the id.
+5. **Scheduler tab:** `cd /home/forge/honeybot && npm run backup` daily at 03:15, user `forge`. Copy `/home/forge/honeybot-data/backups` off the server too.
+6. **Deploy script:** paste `deploy/forge.sh` and set `DAEMON` to `daemon-<id>` from step 4. It pulls, installs, re-registers the slash commands and restarts the process.
+
+Stop any other copy of the bot (your dev machine) before starting the server one: two instances on the same token answer every command twice.
+
 ## Development
 
 ```bash
