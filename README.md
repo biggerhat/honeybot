@@ -10,6 +10,7 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 |---|---|
 | `/daily` | Collect Soulstones once per UTC day; consecutive days build a streak bonus |
 | `/stats [user]` | Casino record per game (rounds, wagered, net), biggest win, jackpots, trivia and streak |
+| `/help` | Player help by topic (getting started, casino, trivia, shop, and admin for Manage Server); only the asker sees it |
 | `/balance [user]`, `/leaderboard [weekly]` | Wallet and rank; the richest players |
 | `/flip bet` | Cheat Fate: beat the House's card. Pay half your bet to flip a second card and keep the better one. Red Joker beats everything, Black Joker loses to everything, ties push |
 | `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). The Red Joker is a wild Ace; the Black Joker busts whoever draws it, dealer included |
