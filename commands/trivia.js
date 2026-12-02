@@ -113,6 +113,19 @@ async function leaderboard(interaction, { trivia }) {
 	return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
 }
 
+async function fifty(interaction, { daily }) {
+	const result = daily.hint(interaction.guildId, interaction.user.id);
+	const messages = {
+		none: 'There\'s no open daily question. Ask an admin to set one with `/triviaadmin channel`.',
+		answered: 'You already answered today\'s question.',
+		'too-few': 'This question has too few choices for a 50/50.',
+		'no-item': 'You have no Trivia 50/50. Buy one with `/shop buy`.',
+	};
+	if (result.status !== 'ok') return interaction.reply({ content: messages[result.status], flags: MessageFlags.Ephemeral });
+	const out = result.removed.map((i) => `**${LETTERS[i]}** (${result.choices[i]})`).join(' and ');
+	return interaction.reply({ content: `✂️ It is not ${out}. The answer pays half points.`, flags: MessageFlags.Ephemeral });
+}
+
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('trivia')
@@ -126,6 +139,7 @@ module.exports = {
 			.addStringOption((o) => o.setName('wrong2').setDescription('Another wrong answer').setMaxLength(80))
 			.addStringOption((o) => o.setName('wrong3').setDescription('Another wrong answer').setMaxLength(80))
 			.addStringOption((o) => o.setName('category').setDescription('Category (default: community)').setMaxLength(30).setAutocomplete(true)))
+		.addSubcommand((s) => s.setName('fifty').setDescription('Use a Trivia 50/50 on today\'s daily question'))
 		.addSubcommand((s) => s.setName('stats').setDescription('Your trivia record')
 			.addUserOption((o) => o.setName('user').setDescription('Someone else')))
 		.addSubcommand((s) => s.setName('leaderboard').setDescription('Top trivia players here')),
@@ -137,7 +151,7 @@ module.exports = {
 	},
 
 	async execute(interaction, ctx) {
-		const handlers = { play, submit, stats, leaderboard };
+		const handlers = { play, submit, fifty, stats, leaderboard };
 		return handlers[interaction.options.getSubcommand()](interaction, ctx);
 	},
 };

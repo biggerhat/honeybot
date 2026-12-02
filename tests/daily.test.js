@@ -5,6 +5,7 @@ const { createEconomy } = require('../lib/economy');
 const { createTrivia } = require('../lib/trivia');
 const { createDaily } = require('../lib/daily');
 const { createSubmissions, SubmissionError } = require('../lib/submissions');
+const inventory = require('../lib/inventory');
 const { START_BALANCE, SUBMISSION_REWARD, DAILY_TRIVIA_STREAK_STEP, TRIVIA_POINTS_PER_DIFFICULTY } = require('../lib/constants');
 
 function setup(start = '2026-12-01T10:00:00Z') {
@@ -124,4 +125,42 @@ test('disabling a question removes it from the pool', () => {
 	assert.equal(trivia.setActive(question.id, false), true);
 	for (let i = 0; i < 30; i++) assert.notEqual(trivia.ask('g').question.id, question.id);
 	assert.equal(trivia.setActive(99999, false), false);
+});
+
+test('a 50/50 hides two wrong answers, costs one item, is stable, and halves the points', () => {
+	const { db, daily, setNow } = setup();
+	setNow('2026-12-01T18:00:00Z');
+	daily.setChannel('g', 'chan', 18);
+	const r = daily.startRound('g', 'chan');
+
+	assert.equal(daily.hint('g', 'u').status, 'no-item');
+	inventory.add(db, 'g', 'u', 'fifty', 2);
+	const first = daily.hint('g', 'u');
+	assert.equal(first.status, 'ok');
+	assert.equal(first.removed.length, 2);
+	assert.ok(!first.removed.includes(r.correct_index));
+	assert.deepEqual(daily.hint('g', 'u').removed, first.removed);
+	assert.equal(inventory.qty(db, 'g', 'u', 'fifty'), 1);
+
+	const result = daily.answer(r.asked_id, 'u', r.correct_index);
+	assert.equal(result.hinted, true);
+	assert.equal(result.points, Math.floor((r.difficulty * TRIVIA_POINTS_PER_DIFFICULTY) / 2));
+	assert.equal(daily.hint('g', 'u').status, 'answered');
+});
+
+test('a shield keeps the daily-trivia streak alive across one missed day', () => {
+	const { db, daily, setNow } = setup();
+	daily.setChannel('g', 'chan', 0);
+	const play = (iso, userId) => {
+		setNow(iso);
+		daily.closeOpen('g');
+		const r = daily.startRound('g', 'chan');
+		return daily.answer(r.asked_id, userId, r.correct_index);
+	};
+	play('2026-12-01T10:00:00Z', 'u');
+	assert.equal(play('2026-12-02T10:00:00Z', 'u').streak, 2);
+	inventory.add(db, 'g', 'u', 'shield', 1);
+	const saved = play('2026-12-04T10:00:00Z', 'u');
+	assert.deepEqual([saved.streak, saved.shielded], [3, true]);
+	assert.equal(inventory.qty(db, 'g', 'u', 'shield'), 0);
 });

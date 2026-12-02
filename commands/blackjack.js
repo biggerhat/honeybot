@@ -36,6 +36,7 @@ module.exports = {
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
+		const cardBack = ctx.shop.worn(guildId, user.id).cardback?.glyph ?? '🂠';
 		const baseBet = interaction.options.getInteger('bet', true);
 
 		const stake = await takeStake(interaction, ctx, baseBet, 'blackjack:bet');
@@ -52,7 +53,7 @@ module.exports = {
 			.setTitle('Fate blackjack')
 			.setDescription([
 				`${user} bets ${money(bet)}`,
-				`**Dealer:** ${reveal ? describe(dealer) : `${formatCard(dealer[0])}  🂠`}`,
+				`**Dealer:** ${reveal ? describe(dealer) : `${formatCard(dealer[0])}  ${cardBack}`}`,
 				`**You:** ${describe(player)}`,
 			].join('\n\n'));
 
@@ -63,7 +64,7 @@ module.exports = {
 				if (!handValue(player).bust && !handValue(player).blackjack) dealerPlay(deck, dealer);
 				const outcome = settle(player, dealer);
 				const back = payout(outcome, bet);
-				if (back > 0) economy.adjust(guildId, user.id, back, `blackjack:${outcome}`);
+				stake.settle(back, `blackjack:${outcome}`);
 				const net = back - bet;
 				const embed = board(true)
 					.setColor(OUTCOME[outcome].color)
@@ -100,7 +101,7 @@ module.exports = {
 			let note = '';
 			if (i.customId === 'bj:double') {
 				try {
-					economy.adjust(guildId, user.id, -bet, 'blackjack:double');
+					stake.topUp(bet, 'blackjack:double');
 				}
 				catch (err) {
 					if (!(err instanceof InsufficientFunds)) throw err;

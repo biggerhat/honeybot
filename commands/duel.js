@@ -19,7 +19,7 @@ module.exports = {
 		.addUserOption((o) => o.setName('opponent').setDescription('Who to challenge').setRequired(true))
 		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones each player stakes').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
-	async execute(interaction, { economy, busy }) {
+	async execute(interaction, { economy, stakes, busy }) {
 		const { guildId, user } = interaction;
 		const opponent = interaction.options.getUser('opponent', true);
 		const bet = interaction.options.getInteger('bet', true);
@@ -34,8 +34,9 @@ module.exports = {
 		if (economy.balance(guildId, opponent.id) < bet) {
 			return interaction.reply({ content: `${opponent} can't cover ${money(bet)}.`, flags: MessageFlags.Ephemeral });
 		}
+		let stakeId;
 		try {
-			economy.adjust(guildId, user.id, -bet, 'duel:stake');
+			stakeId = stakes.take(guildId, user.id, bet, 'duel:stake');
 		}
 		catch (err) {
 			if (!(err instanceof InsufficientFunds)) throw err;
@@ -52,12 +53,13 @@ module.exports = {
 		const message = reply.resource.message;
 		const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: DUEL_ACCEPT_MS });
 		let staked = true;
+		let opponentStake = null;
 
 		const release = () => locks.forEach((l) => busy.delete(l));
 		const refundChallenger = () => {
 			if (!staked) return;
 			staked = false;
-			economy.adjust(guildId, user.id, bet, 'duel:refund');
+			stakes.settle(stakeId, bet, 'duel:refund');
 		};
 
 		collector.on('collect', async (i) => {
@@ -74,7 +76,7 @@ module.exports = {
 			}
 
 			try {
-				economy.adjust(guildId, opponent.id, -bet, 'duel:stake');
+				opponentStake = stakes.take(guildId, opponent.id, bet, 'duel:stake');
 			}
 			catch (err) {
 				if (!(err instanceof InsufficientFunds)) throw err;
@@ -90,13 +92,14 @@ module.exports = {
 				const result = new EmbedBuilder().setTitle('Fate duel').addFields({ name: `${user.displayName}  vs  ${opponent.displayName}`, value: flips });
 
 				if (winner === null) {
-					economy.adjust(guildId, user.id, bet, 'duel:draw');
-					economy.adjust(guildId, opponent.id, bet, 'duel:draw');
+					stakes.settle(stakeId, bet, 'duel:draw');
+					stakes.settle(opponentStake, bet, 'duel:draw');
 					result.setColor(COLORS.push).setDescription('Fate can\'t decide. Both stakes are returned.');
 				}
 				else {
 					const prize = duelPayout(pot);
-					economy.adjust(guildId, players[winner].id, prize, 'duel:win');
+					stakes.settle(stakeId, winner === 0 ? prize : 0, 'duel:win');
+					stakes.settle(opponentStake, winner === 1 ? prize : 0, 'duel:win');
 					economy.feedJackpot(guildId, pot - prize);
 					result.setColor(COLORS.win).setDescription(`${players[winner]} wins ${money(prize)}!`);
 				}
