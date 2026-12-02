@@ -139,3 +139,13 @@ test('profile text is trimmed, flattened and stripped of links', () => {
 	assert.equal(profiles.setBlurb('g', 'u', '   '), null);
 	assert.equal(profiles.setWinLine('g', 'u', 'x'.repeat(200)).length, WIN_LINE_MAX);
 });
+
+test('an admin can clear a player\'s profile text', () => {
+	const { db } = setup();
+	const profiles = createProfiles(db);
+	profiles.setBlurb('g', 'u', 'hello');
+	profiles.setWinLine('g', 'u', 'bye');
+	assert.equal(profiles.clear('g', 'u'), true);
+	assert.deepEqual(profiles.get('g', 'u'), { blurb: null, win_line: null });
+	assert.equal(profiles.clear('g', 'nobody'), false);
+});

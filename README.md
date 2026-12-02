@@ -17,6 +17,7 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |
 | `/shop list`, `buy`, `equip`, `unequip`, `mine` | Titles, embed colors, slot reel themes, blackjack card backs, a Victory-line unlock and consumables. Half of all spending feeds the jackpot |
 | `/profile blurb`, `winline` | A line on your `/balance`; a line shouted when you win big (needs the unlock) |
+| `/casinoadmin clear-profile user` | Manage Server only: remove someone's blurb and victory line |
 | `/give user amount` | Gift Soulstones (500 per day per sender) |
 | `/trivia fifty` | Spend a 50/50 to hide two wrong answers on today's daily question (half points) |
 | `/trivia play [category]` | Anyone can answer for 30s; correct answers earn points and Soulstones (more for harder and faster) |

@@ -44,7 +44,7 @@ module.exports = {
 			}
 
 			let won = 0;
-			let headline = 'No match. The House keeps your stake.';
+			let headline = free ? 'No match. Better luck with the next ticket.' : 'No match. The House keeps your stake.';
 			let color = COLORS.lose;
 			if (result.kind === 'jackpot' && bet >= JACKPOT_MIN_BET) {
 				won = economy.winJackpot(guildId, user.id);
