@@ -48,7 +48,7 @@ All state is one SQLite file (`data/honeybot.sqlite`, or `DATABASE_PATH`) on the
 
 ## Deploying on Laravel Forge
 
-The bot only makes outbound connections, so it needs no domain, port or SSL. Use a Daemon (Forge's Supervisor), not pm2: one process manager per machine.
+The bot only makes outbound connections, so it needs no domain, port or SSL. Use a background process (Forge runs it under Supervisor), not pm2: one process manager per machine.
 
 1. On the server, check `node -v` (20 or newer), then clone the repo to `/home/forge/honeybot` (or create a git site pointed at it with zero-downtime deployments **off**).
 2. Put the config in the site's environment (or `/home/forge/honeybot/.env`), keeping the data **outside** the checkout:
@@ -60,9 +60,9 @@ The bot only makes outbound connections, so it needs no domain, port or SSL. Use
    ALERT_CHANNEL_ID=            # optional
    ```
 3. Run once by hand: `npm ci --omit=dev && npm run deploy && npm run import:questions`.
-4. **Daemons tab:** command `node index.js`, directory `/home/forge/honeybot`, user `forge`, 1 process. Note its program name (like `daemon-123456`).
+4. **Processes tab > Add background process** (on the server or the site): name `honeybot`, command `node index.js`, working directory `/home/forge/honeybot`, user `forge`, 1 process. Forge still names the Supervisor program `daemon-<id>`; note the id.
 5. **Scheduler tab:** `cd /home/forge/honeybot && npm run backup` daily at 03:15, user `forge`. Copy `/home/forge/honeybot-data/backups` off the server too.
-6. **Deploy script:** paste `deploy/forge.sh` and set `DAEMON` to the program name from step 4. It pulls, installs, re-registers the slash commands and restarts the daemon.
+6. **Deploy script:** paste `deploy/forge.sh` and set `DAEMON` to `daemon-<id>` from step 4. It pulls, installs, re-registers the slash commands and restarts the process.
 
 Stop any other copy of the bot (your dev machine) before starting the server one: two instances on the same token answer every command twice.
 

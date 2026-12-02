@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Forge deploy script for HoneyBot. Paste the contents into the site's "Deploy Script" box, or run it by hand.
 # Keep zero-downtime deployments OFF: the database lives outside the checkout, but a bot has no traffic to protect.
-# Set DAEMON to the supervisor program name shown in Forge's Daemons tab (for example daemon-123456).
+# Set DAEMON to the Supervisor program name of the bot's background process (Processes tab): daemon-<id>, for example daemon-123456.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/home/forge/honeybot}"
@@ -15,5 +15,5 @@ npm run deploy
 if [ -n "$DAEMON" ]; then
 	sudo -S supervisorctl restart "$DAEMON:*"
 else
-	echo "DAEMON is not set: restart the bot from Forge's Daemons tab."
+	echo "DAEMON is not set: restart the bot from Forge's Processes tab."
 fi
