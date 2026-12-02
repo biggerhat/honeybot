@@ -52,7 +52,7 @@ module.exports = [
 			'no-undef': 'error',
 			'object-curly-spacing': ['error', 'always'],
 			'prefer-const': 'error',
-			quotes: ['error', 'single'],
+			quotes: ['error', 'single', { avoidEscape: true }],
 			semi: ['error', 'always'],
 			'space-before-blocks': 'error',
 			'space-before-function-paren': ['error', {

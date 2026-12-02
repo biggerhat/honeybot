@@ -1,7 +1,8 @@
 const {
 	SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags,
 } = require('discord.js');
-const { COLORS, TRIVIA_TIMEOUT_MS } = require('../lib/constants');
+const { COLORS, TRIVIA_TIMEOUT_MS, SUBMISSION_REWARD } = require('../lib/constants');
+const { SubmissionError } = require('../lib/submissions');
 const { scoreFor, present } = require('../lib/trivia');
 const { money, mention, medal } = require('../lib/ui');
 
@@ -28,7 +29,7 @@ async function play(interaction, { economy, trivia }) {
 		.setColor(COLORS.trivia)
 		.setTitle('Malifaux trivia')
 		.setDescription(`**${q.text}**\n\n${q.choices.map((c, i) => `${LETTERS[i]}. ${c}`).join('\n')}`)
-		.setFooter({ text: `${meta} · ${TRIVIA_TIMEOUT_MS / 1000}s to answer` });
+		.setFooter({ text: `${meta} · Q#${asked.question.id} · ${TRIVIA_TIMEOUT_MS / 1000}s to answer` });
 
 	const reply = await interaction.reply({ embeds: [embed], components: [buttons(q.choices)], withResponse: true });
 	const message = reply.resource.message;
@@ -69,7 +70,24 @@ async function play(interaction, { economy, trivia }) {
 	});
 }
 
-async function stats(interaction, { trivia }) {
+async function submit(interaction, { submissions }) {
+	const o = interaction.options;
+	try {
+		submissions.submit(interaction.guildId, interaction.user.id, {
+			text: o.getString('question', true),
+			correct: o.getString('answer', true),
+			wrong: ['wrong1', 'wrong2', 'wrong3'].map((n) => o.getString(n)).filter(Boolean),
+			category: o.getString('category'),
+		});
+	}
+	catch (err) {
+		if (!(err instanceof SubmissionError)) throw err;
+		return interaction.reply({ content: err.message, flags: MessageFlags.Ephemeral });
+	}
+	return interaction.reply({ content: `Thanks! An admin will review it. If it's approved you earn ${money(SUBMISSION_REWARD)}.`, flags: MessageFlags.Ephemeral });
+}
+
+async function stats(interaction, { trivia, daily }) {
 	const target = interaction.options.getUser('user') ?? interaction.user;
 	const s = trivia.stats(interaction.guildId, target.id);
 	const embed = new EmbedBuilder()
@@ -80,6 +98,7 @@ async function stats(interaction, { trivia }) {
 			{ name: 'Correct', value: `${s.correct} (${Math.round(s.accuracy * 100)}%)`, inline: true },
 			{ name: 'Points', value: `${s.points}`, inline: true },
 			{ name: 'Best category', value: s.bestCategory ?? 'n/a', inline: true },
+			{ name: 'Daily streak', value: `${daily.streak(interaction.guildId, target.id)}`, inline: true },
 		);
 	return interaction.reply({ embeds: [embed] });
 }
@@ -100,6 +119,13 @@ module.exports = {
 		.setDescription('Malifaux trivia: correct answers earn points and Soulstones')
 		.addSubcommand((s) => s.setName('play').setDescription('Ask a question; anyone can answer')
 			.addStringOption((o) => o.setName('category').setDescription('Limit to one category').setAutocomplete(true)))
+		.addSubcommand((s) => s.setName('submit').setDescription('Suggest a question for the pool (earns Soulstones if approved)')
+			.addStringOption((o) => o.setName('question').setDescription('The question').setRequired(true).setMaxLength(300))
+			.addStringOption((o) => o.setName('answer').setDescription('The correct answer').setRequired(true).setMaxLength(80))
+			.addStringOption((o) => o.setName('wrong1').setDescription('A wrong answer').setRequired(true).setMaxLength(80))
+			.addStringOption((o) => o.setName('wrong2').setDescription('Another wrong answer').setMaxLength(80))
+			.addStringOption((o) => o.setName('wrong3').setDescription('Another wrong answer').setMaxLength(80))
+			.addStringOption((o) => o.setName('category').setDescription('Category (default: community)').setMaxLength(30).setAutocomplete(true)))
 		.addSubcommand((s) => s.setName('stats').setDescription('Your trivia record')
 			.addUserOption((o) => o.setName('user').setDescription('Someone else')))
 		.addSubcommand((s) => s.setName('leaderboard').setDescription('Top trivia players here')),
@@ -111,7 +137,7 @@ module.exports = {
 	},
 
 	async execute(interaction, ctx) {
-		const handlers = { play, stats, leaderboard };
+		const handlers = { play, submit, stats, leaderboard };
 		return handlers[interaction.options.getSubcommand()](interaction, ctx);
 	},
 };

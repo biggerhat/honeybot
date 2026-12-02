@@ -6,6 +6,9 @@ const { COOLDOWN_MS } = require('./lib/constants');
 const { open } = require('./lib/db');
 const { createEconomy } = require('./lib/economy');
 const { createTrivia } = require('./lib/trivia');
+const { createDaily } = require('./lib/daily');
+const { createSubmissions } = require('./lib/submissions');
+const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 
 const token = process.env.DISCORD_TOKEN;
@@ -20,15 +23,32 @@ const seeded = trivia.seed(JSON.parse(fs.readFileSync(path.join(__dirname, 'data
 if (seeded > 0) console.log(`Added ${seeded} trivia question(s).`);
 
 // `busy` holds "guild:user" keys for anyone mid-game, so stakes can't be double-spent.
-const ctx = { db, economy: createEconomy(db), trivia, busy: new Set() };
+const economy = createEconomy(db);
+const ctx = {
+	db,
+	economy,
+	trivia,
+	daily: createDaily(db, { trivia, economy }),
+	submissions: createSubmissions(db, { trivia, economy }),
+	busy: new Set(),
+};
 const commands = loadCommands();
 const cooldowns = new Map();
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
-client.once(Events.ClientReady, (c) => console.log(`Logged in as ${c.user.tag} (${commands.size} commands)`));
+let schedulerTimer;
+client.once(Events.ClientReady, (c) => {
+	console.log(`Logged in as ${c.user.tag} (${commands.size} commands)`);
+	schedulerTimer = startScheduler(client, ctx);
+});
 
 client.on(Events.InteractionCreate, async (interaction) => {
+	// Daily trivia answer buttons are persistent (stored in the database), so they are not tied to a command.
+	if (interaction.isButton() && interaction.customId.startsWith('daily:')) {
+		return handleDailyButton(interaction, ctx).catch((err) => console.error('Daily button failed:', err));
+	}
+
 	const command = commands.get(interaction.commandName);
 	if (!command) return;
 
@@ -56,6 +76,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 });
 
 function shutdown() {
+	clearInterval(schedulerTimer);
 	client.destroy();
 	db.close();
 	process.exit(0);

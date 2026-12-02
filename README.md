@@ -9,12 +9,22 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | Command | What it does |
 |---|---|
 | `/daily` | Collect Soulstones once per UTC day; consecutive days build a streak bonus |
-| `/balance [user]` | Wallet, server rank, streak |
-| `/leaderboard` | Richest players |
+| `/balance [user]`, `/leaderboard` | Wallet and rank; the richest players |
 | `/flip bet` | Cheat Fate: beat the House's card. Pay half your bet to flip a second card and keep the better one. Red Joker beats everything, Black Joker loses to everything, ties push |
-| `/duel opponent bet` | PvP: highest card takes the pot (5% is burned). Ties re-flip, then draw |
-| `/trivia play [category]` | Anyone can answer; correct answers earn points and Soulstones (more for harder and faster) |
-| `/trivia stats [user]`, `/trivia leaderboard` | Trivia records |
+| `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). The Red Joker is a wild Ace; the Black Joker busts whoever draws it, dealer included |
+| `/slots bet` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot |
+| `/jackpot` | The current jackpot and the pay table |
+| `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |
+| `/trivia play [category]` | Anyone can answer for 30s; correct answers earn points and Soulstones (more for harder and faster) |
+| `/trivia submit` | Suggest a question; earns Soulstones if an admin approves it |
+| `/trivia stats [user]`, `/trivia leaderboard` | Trivia records, including the daily streak |
+| `/triviaadmin ...` | Manage Server only: `channel` (daily question + UTC hour), `off`, `post-now`, `review` (approve/reject submissions), `disable`/`enable` (by the Q# in the footer), `status` |
+
+**Daily trivia:** with a channel set, the bot posts one question a day. Everyone gets one try with no time limit; the previous question closes and reveals its answer when the next is posted. Answering correctly on consecutive days builds a streak bonus. Rounds are stored in the database, so the buttons survive restarts.
+
+**Jackpot:** one pot per server, seeded at 100. It is fed by 8% of every slot spin, Cheat Fate fees and the duel cut, and is reseeded after a win.
+
+**Question sources:** the hand-written set in `data/questions.json`, questions generated from the BiggerHat character API (`npm run import:questions`, about 1,600 faction and stat questions, re-runnable: changed ones are retired, not deleted) and community submissions. With no category chosen, a category is picked first so the big generated set doesn't drown out the rest.
 
 ## Setup
 
@@ -32,7 +42,8 @@ npm test       # node:test, in-memory SQLite, no Discord needed
 npm run lint
 ```
 
-- `lib/deck.js`, `lib/games.js`: pure Fate deck and game rules (no Discord, no database).
+- `lib/deck.js`, `lib/games.js`, `lib/slots.js`, `lib/blackjack.js`: pure Fate deck and game rules (no Discord, no database). `slots.returnToPlayer()` computes the exact payout rate; a test keeps it in a sane band.
+- `lib/daily.js`, `lib/scheduler.js`: daily trivia rounds and the minute-by-minute scheduler. `lib/submissions.js`: the community question queue. `lib/generator.js`: BiggerHat question generator.
 - `lib/economy.js`: wallets and ledger. **All balance changes go through `adjust`.**
 - `lib/trivia.js`: question selection, scoring, stats.
 - `lib/db.js`: SQLite (better-sqlite3) with append-only migrations.
@@ -41,7 +52,8 @@ npm run lint
 
 ## Known gaps
 
-- **The starter trivia questions need a review** against the current rules before going public; every question has an `edition` tag so old ones can be retired.
+- **Review the hand-written trivia questions** (they are tagged `M3E`; the BiggerHat data is 4th edition, so check rules answers such as the Joker values against the current edition).
+- Daily trivia posts at an hour in **UTC** (set with `/triviaadmin channel hour:`); there are no per-server time zones yet.
 - Stakes are escrowed in the database. If the process dies mid-game, an in-flight stake is lost (the ledger shows it as a `*:bet` / `duel:stake` with no payout).
-- Game tuning (cheat cost, duel cut, daily amounts) lives in `lib/constants.js`.
-- Ideas: blackjack on the Fate deck, slots, a shared jackpot funded by the duel cut, scheduled daily trivia in a chosen channel, `/submit-question` with admin approval, pulling questions from the BiggerHat API.
+- Game tuning (cheat cost, duel cut, jackpot, daily amounts) lives in `lib/constants.js`.
+- Ideas: blackjack splits, a multi-player poker table, a bank/loans, shop items to spend Soulstones on, more generated question types (keywords, upgrades).
