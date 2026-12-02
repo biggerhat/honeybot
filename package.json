@@ -1,0 +1,29 @@
+{
+  "name": "honeybot",
+  "version": "0.1.0",
+  "description": "HoneyBot: a Malifaux Discord bot with a Honeypot Casino (Soulstones, Fate deck games) and trivia",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "deploy": "node deploy-commands.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "lint": "eslint .",
+    "pm2:start": "pm2 start pm2.config.js",
+    "pm2:restart": "pm2 restart honeybot",
+    "pm2:logs": "pm2 logs honeybot"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "better-sqlite3": "^12.0.0",
+    "discord.js": "^14.21.0",
+    "dotenv": "^16.6.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.29.0",
+    "eslint": "^9.29.0"
+  }
+}

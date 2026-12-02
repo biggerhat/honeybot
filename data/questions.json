@@ -1,0 +1,15 @@
+[
+	{ "text": "How many cards are in a Malifaux Fate deck?", "choices": ["52", "54", "56", "60"], "answer_index": 1, "category": "fate deck", "difficulty": 1, "edition": "M3E" },
+	{ "text": "Which of these is NOT a suit in the Fate deck?", "choices": ["Rams", "Crows", "Masks", "Swords"], "answer_index": 3, "category": "fate deck", "difficulty": 1, "edition": "M3E" },
+	{ "text": "How many Jokers are in the Fate deck?", "choices": ["1", "2", "3", "4"], "answer_index": 1, "category": "fate deck", "difficulty": 1, "edition": "M3E" },
+	{ "text": "What is the highest numbered card in each suit of the Fate deck?", "choices": ["10", "12", "13", "14"], "answer_index": 2, "category": "fate deck", "difficulty": 1, "edition": "M3E" },
+	{ "text": "What value does the Red Joker count as in a flip?", "choices": ["0", "13", "14", "15"], "answer_index": 2, "category": "fate deck", "difficulty": 2, "edition": "M3E" },
+	{ "text": "What value does the Black Joker count as in a flip?", "choices": ["0", "1", "13", "14"], "answer_index": 0, "category": "fate deck", "difficulty": 2, "edition": "M3E" },
+	{ "text": "Which company publishes Malifaux?", "choices": ["Games Workshop", "Wyrd Games", "Privateer Press", "Mantic Games"], "answer_index": 1, "category": "general", "difficulty": 1, "edition": "M3E" },
+	{ "text": "Which faction does Lady Justice belong to?", "choices": ["Guild", "Arcanists", "Neverborn", "Outcasts"], "answer_index": 0, "category": "factions", "difficulty": 1, "edition": "M3E" },
+	{ "text": "Which faction does Rasputina belong to?", "choices": ["Guild", "Arcanists", "Resurrectionists", "Ten Thunders"], "answer_index": 1, "category": "factions", "difficulty": 1, "edition": "M3E" },
+	{ "text": "Which faction does Lilith belong to?", "choices": ["Neverborn", "Guild", "Outcasts", "Arcanists"], "answer_index": 0, "category": "factions", "difficulty": 1, "edition": "M3E" },
+	{ "text": "Which faction does Seamus belong to?", "choices": ["Ten Thunders", "Resurrectionists", "Guild", "Bayou"], "answer_index": 1, "category": "factions", "difficulty": 2, "edition": "M3E" },
+	{ "text": "Which faction does Kirai Ankokuno belong to?", "choices": ["Outcasts", "Neverborn", "Ten Thunders", "Arcanists"], "answer_index": 2, "category": "factions", "difficulty": 2, "edition": "M3E" },
+	{ "text": "Which faction does Von Schill belong to?", "choices": ["Outcasts", "Guild", "Resurrectionists", "Neverborn"], "answer_index": 0, "category": "factions", "difficulty": 2, "edition": "M3E" }
+]
