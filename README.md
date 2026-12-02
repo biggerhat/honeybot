@@ -35,6 +35,16 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 5. `npm run deploy` registers the slash commands. Set `DISCORD_GUILD_ID` in `.env` first to register to one server instantly while developing; leave it empty for global (up to an hour to appear).
 6. `npm start`, or `npm run pm2:start` in production.
 
+## Deploying and backups
+
+All state is one SQLite file (`data/honeybot.sqlite`, or `DATABASE_PATH`) on the machine running the bot. It is gitignored, so a redeploy never touches it; never delete or overwrite `data/`.
+
+1. `git clone` the repo, `npm ci --omit=dev`, create `.env` (token and client ID).
+2. `npm run deploy` (slash commands), `npm run import:questions` (generated trivia), `npm run pm2:start`, then `pm2 save` so it survives a reboot.
+3. Updates: `git pull && npm ci --omit=dev && npm run deploy && pm2 restart honeybot`.
+
+**Backups:** `npm run backup` writes a consistent copy to `data/backups/honeybot-YYYY-MM-DD.sqlite` (override with `BACKUP_DIR`) and keeps the last 14. `pm2:start` also schedules it nightly at 03:15 server time. Copy that folder off the machine for real safety. To restore, stop the bot, copy a backup over `data/honeybot.sqlite` (delete any `-wal`/`-shm` files next to it), and start it again.
+
 ## Development
 
 ```bash
@@ -54,6 +64,7 @@ npm run lint
 
 - **Review the hand-written trivia questions** (they are tagged `M3E`; the BiggerHat data is 4th edition, so check rules answers such as the Joker values against the current edition).
 - Daily trivia posts at an hour in **UTC** (set with `/triviaadmin channel hour:`); there are no per-server time zones yet.
+- Backups stay on the same machine unless you copy them elsewhere.
 - Stakes are escrowed in the database. If the process dies mid-game, an in-flight stake is lost (the ledger shows it as a `*:bet` / `duel:stake` with no payout).
 - Game tuning (cheat cost, duel cut, jackpot, daily amounts) lives in `lib/constants.js`.
 - Ideas: blackjack splits, a multi-player poker table, a bank/loans, shop items to spend Soulstones on, more generated question types (keywords, upgrades).

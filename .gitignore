@@ -4,3 +4,4 @@ node_modules/
 !.env.example
 data/*.sqlite*
 *.log
+data/backups/
