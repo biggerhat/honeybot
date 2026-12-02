@@ -17,11 +17,12 @@ module.exports = {
 			});
 		}
 
+		const shieldNote = result.shielded ? '\n🛡️ A streak shield saved your streak.' : '';
 		const streakNote = result.streak >= DAILY_STREAK_CAP ? 'Maximum streak bonus!' : `Streak: ${result.streak} (keep it going for a bigger bonus)`;
 		const embed = new EmbedBuilder()
 			.setColor(COLORS.gold)
 			.setTitle('The House pays out')
-			.setDescription(`+${money(result.amount)}\nBalance: ${money(result.balance)}\n${streakNote}`);
+			.setDescription(`+${money(result.amount)}\nBalance: ${money(result.balance)}\n${streakNote}${shieldNote}`);
 		return interaction.reply({ embeds: [embed] });
 	},
 };

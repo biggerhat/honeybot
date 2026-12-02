@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const { open } = require('../lib/db');
 const { createEconomy, InsufficientFunds } = require('../lib/economy');
 const { createShop, ShopError } = require('../lib/shop');
-const { JACKPOT_SEED } = require('../lib/constants');
+const inventory = require('../lib/inventory');
+const { createProfiles } = require('../lib/profile');
+const { JACKPOT_SEED, SHOP_MAX_STOCK, START_BALANCE, WIN_LINE_MAX } = require('../lib/constants');
 
 function setup() {
 	const db = open(':memory:');
@@ -46,7 +48,7 @@ test('only one title is worn at a time and it must be owned', () => {
 	assert.equal(shop.titleOf('g', 'u').id, 'regular');
 	assert.throws(() => shop.equip('g', 'u', 'fatemaster'), ShopError);
 	assert.equal(shop.titleOf('g', 'u').id, 'regular');
-	shop.equip('g', 'u', null);
+	shop.unequip('g', 'u', 'title');
 	assert.equal(shop.titleOf('g', 'u'), null);
 });
 
@@ -56,4 +58,84 @@ test('titles are per server', () => {
 	shop.buy('g', 'u', 'collector');
 	shop.equip('g', 'u', 'collector');
 	assert.equal(shop.titleOf('other', 'u'), null);
+});
+
+test('each kind of cosmetic is worn independently', () => {
+	const { economy, shop } = setup();
+	rich(economy, 8_000);
+	for (const id of ['collector', 'color-ocean', 'reels-gilded', 'back-rose']) {
+		shop.buy('g', 'u', id);
+		shop.equip('g', 'u', id);
+	}
+	shop.buy('g', 'u', 'color-crimson');
+	shop.equip('g', 'u', 'color-crimson');
+	const worn = shop.worn('g', 'u');
+	assert.deepEqual([worn.title.id, worn.color.id, worn.reels.id, worn.cardback.id], ['collector', 'color-crimson', 'reels-gilded', 'back-rose']);
+	assert.throws(() => shop.equip('g', 'u', 'shield'), { code: 'not-owned' });
+});
+
+test('consumables stack up to the limit and are used one at a time', () => {
+	const { db, economy, shop } = setup();
+	rich(economy, 1_000);
+	for (let i = 0; i < SHOP_MAX_STOCK; i++) shop.buy('g', 'u', 'shield');
+	assert.throws(() => shop.buy('g', 'u', 'shield'), { code: 'full' });
+	assert.equal(shop.stock('g', 'u').shield, SHOP_MAX_STOCK);
+	assert.equal(inventory.consume(db, 'g', 'u', 'shield'), true);
+	assert.equal(shop.stock('g', 'u').shield, SHOP_MAX_STOCK - 1);
+	assert.equal(inventory.consume(db, 'g', 'u', 'ticket'), false);
+	assert.deepEqual(shop.owned('g', 'u'), []);
+});
+
+test('a streak shield saves a streak across one missed day, once', () => {
+	const db = open(':memory:');
+	let current = new Date('2026-12-01T12:00:00Z');
+	const economy = createEconomy(db, () => current);
+	const shop = createShop(db, { economy });
+	economy.claimDaily('g', 'u');
+	current = new Date('2026-12-02T12:00:00Z');
+	assert.equal(economy.claimDaily('g', 'u').streak, 2);
+
+	rich(economy, 500);
+	shop.buy('g', 'u', 'shield');
+	current = new Date('2026-12-04T12:00:00Z');
+	const saved = economy.claimDaily('g', 'u');
+	assert.deepEqual([saved.streak, saved.shielded], [3, true]);
+	assert.equal(shop.stock('g', 'u').shield ?? 0, 0);
+
+	current = new Date('2026-12-07T12:00:00Z');
+	assert.equal(economy.claimDaily('g', 'u').streak, 1);
+});
+
+test('a shield does not cover a gap of two missed days', () => {
+	const db = open(':memory:');
+	let current = new Date('2026-12-01T12:00:00Z');
+	const economy = createEconomy(db, () => current);
+	const shop = createShop(db, { economy });
+	economy.claimDaily('g', 'u');
+	rich(economy, 500);
+	shop.buy('g', 'u', 'shield');
+	current = new Date('2026-12-05T12:00:00Z');
+	const result = economy.claimDaily('g', 'u');
+	assert.deepEqual([result.streak, result.shielded], [1, false]);
+	assert.equal(shop.stock('g', 'u').shield, 1);
+});
+
+test('gifts move Soulstones, are ledgered both ways and are capped per day', () => {
+	const { economy } = setup();
+	rich(economy, 1_000);
+	economy.transfer('g', 'u', 'v', 300, 500);
+	assert.equal(economy.balance('g', 'v'), START_BALANCE + 300);
+	assert.throws(() => economy.transfer('g', 'u', 'v', 250, 500), (err) => err.name === 'GiftLimit' && err.remaining === 200);
+	economy.transfer('g', 'u', 'v', 200, 500);
+	assert.throws(() => economy.transfer('g', 'u', 'u', 1, 500), RangeError);
+	assert.throws(() => economy.transfer('g', 'v', 'w', 10_000, 20_000), InsufficientFunds);
+});
+
+test('profile text is trimmed, flattened and stripped of links', () => {
+	const { db } = setup();
+	const profiles = createProfiles(db);
+	assert.equal(profiles.setBlurb('g', 'u', '  hello\n  world https://evil.example/x  '), 'hello world');
+	assert.equal(profiles.get('g', 'u').blurb, 'hello world');
+	assert.equal(profiles.setBlurb('g', 'u', '   '), null);
+	assert.equal(profiles.setWinLine('g', 'u', 'x'.repeat(200)).length, WIN_LINE_MAX);
 });

@@ -20,6 +20,7 @@ HoneyBot is a Discord bot (discord.js 14, CommonJS) with a fake-money casino bui
 - Daily trivia rounds are stored in `daily_trivia`; answer buttons are `daily:<askedId>:<choice>` and handled globally in `index.js` (never with an in-memory collector, which wouldn't survive a restart).
 - Questions with `source` 'biggerhat' are managed by `npm run import:questions` (sync retires stale ones); don't hand-edit them. Community submissions go through `lib/submissions.js`.
 - Trivia: one answer per person per asked question (DB primary key); correct answers also `adjust` Soulstones. Questions seed idempotently from `data/questions.json` keyed by text.
+- Shop items live in the `CATALOG` in `lib/shop.js`; one-time items are rows in `purchases`, consumables are counts in `inventory` (use `lib/inventory.js`, never raw SQL elsewhere). Free text (`/profile`) goes through `lib/profile.js` so links are stripped. Gifts go through `economy.transfer` (daily cap).
 - Schema changes are **append-only** entries in `lib/db.js` `MIGRATIONS`.
 - No privileged intents (Guilds only). Slash commands only.
 - `.env` holds the bot token and is gitignored; never commit or print it.
