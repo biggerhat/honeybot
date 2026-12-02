@@ -31,10 +31,19 @@ test('seeding is idempotent and rejects malformed questions', () => {
 	assert.throws(() => trivia.seed([{ text: 'y', choices: ['only'], answer_index: 0 }]), /Bad choices/);
 });
 
-test('a server cycles through every question before any repeats', () => {
+test('within a category a server cycles through every question before any repeats', () => {
 	const { trivia } = setup();
-	const ids = Array.from({ length: questions.length }, () => trivia.ask('g').question.id);
-	assert.equal(new Set(ids).size, questions.length);
+	for (const category of trivia.categories()) {
+		const size = questions.filter((q) => (q.category ?? 'general') === category).length;
+		const ids = Array.from({ length: size }, () => trivia.ask('g', category).question.id);
+		assert.equal(new Set(ids).size, size, category);
+	}
+});
+
+test('with no category chosen, questions spread across categories', () => {
+	const { trivia } = setup();
+	const seen = new Set(Array.from({ length: 40 }, () => trivia.ask('g').question.category));
+	assert.ok(seen.size >= 3);
 });
 
 test('category filter and unknown category', () => {
@@ -74,4 +83,51 @@ test('presenting a question shuffles choices but tracks the right answer', () =>
 		assert.equal(p.choices[p.correctIndex], 'c');
 		assert.deepEqual([...p.choices].sort(), ['a', 'b', 'c', 'd']);
 	}
+});
+
+const { buildQuestions, SOURCE } = require('../lib/generator');
+
+const character = (name, faction, extra = {}) => ({
+	game_mode_type: 'standard', display_name: name, slug: name.toLowerCase(), faction_label: faction,
+	second_faction_label: null, station: 'minion', health: 5, defense: 5, willpower: 4, speed: 6, cost: 4, ...extra,
+});
+const roster = [
+	character('Alpha', 'Guild'), character('Beta', 'Arcanists'), character('Gamma', 'Neverborn'),
+	character('Delta', 'Outcasts', { station: 'master', cost: null }), character('Beta', 'Guild'),
+	character('Skip Me', 'Guild', { is_unhirable: true }), character('Dual', 'Guild', { second_faction_label: 'Outcasts' }),
+];
+
+test('generated questions are valid, deterministic and skip unusable characters', () => {
+	const qs = buildQuestions(roster);
+	assert.deepEqual(qs, buildQuestions(roster));
+	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
+	assert.ok(!qs.some((q) => /Skip Me|Dual/.test(q.text)));
+	assert.equal(qs.filter((q) => /Beta/.test(q.text) && /faction/.test(q.text)).length, 1);
+	for (const q of qs) {
+		assert.equal(q.source, SOURCE);
+		assert.equal(new Set(q.choices).size, q.choices.length);
+		assert.ok(q.answer_index >= 0 && q.answer_index < q.choices.length);
+	}
+	const faction = qs.find((q) => q.text === 'Which faction does Alpha belong to?');
+	assert.equal(faction.choices[faction.answer_index], 'Guild');
+	assert.equal(faction.choices.length, 4);
+});
+
+test('stat questions put the true value among nearby numbers, never negative', () => {
+	const qs = buildQuestions([character('Low', 'Guild', { health: 0, defense: null, willpower: null, speed: null, cost: null }), ...roster]);
+	const q = qs.find((x) => x.text.includes('Health of Low'));
+	assert.equal(q.choices[q.answer_index], '0');
+	assert.ok(q.choices.every((c) => Number(c) >= 0));
+});
+
+test('sync adds new generated questions and retires ones that disappear, keeping history', () => {
+	const { trivia } = setup();
+	const first = buildQuestions(roster);
+	assert.equal(trivia.sync(SOURCE, first).added, first.length);
+	assert.equal(trivia.sync(SOURCE, first).added, 0);
+
+	const result = trivia.sync(SOURCE, first.slice(1));
+	assert.equal(result.retired, 1);
+	assert.equal(trivia.sync(SOURCE, first).revived, 1);
+	assert.ok(trivia.ask('g'));
 });
