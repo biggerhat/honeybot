@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { COLORS, JACKPOT_MIN_BET, JACKPOT_SLOT_RATE } = require('../lib/constants');
 const { SYMBOLS, PAYTABLE, jackpotOdds } = require('../lib/slots');
+const emoji = require('../lib/emoji');
 const { money } = require('../lib/ui');
 
 module.exports = {
@@ -9,7 +10,7 @@ module.exports = {
 		.setDescription('See the server jackpot and the slot pay table'),
 
 	async execute(interaction, { economy }) {
-		const symbol = (id) => SYMBOLS.find((s) => s.id === id).emoji;
+		const symbol = (id) => emoji.get(id) || SYMBOLS.find((s) => s.id === id).emoji;
 		const embed = new EmbedBuilder()
 			.setColor(COLORS.gold)
 			.setTitle('The Honeypot jackpot')

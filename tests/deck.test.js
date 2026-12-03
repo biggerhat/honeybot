@@ -77,3 +77,15 @@ test('cards are shown by number, never as A, J, Q or K', () => {
 	assert.ok(names.every((n) => /^\d{1,2} /.test(n)));
 	assert.ok(names.includes('1 🐏 Rams') && names.includes('13 📖 Tomes'));
 });
+
+test('custom emoji replace the unicode fallbacks once loaded, and only hb_ names count', () => {
+	const emoji = require('../lib/emoji');
+	assert.equal(emoji.get('rams'), '🐏');
+	assert.equal(emoji.load([{ id: '123', name: 'hb_rams' }, { id: '9', name: 'other' }, { id: '5', name: 'hb_soulstone', animated: true }]), 2);
+	assert.equal(emoji.get('rams'), '<:hb_rams:123>');
+	assert.equal(emoji.get('soulstone'), '<a:hb_soulstone:5>');
+	assert.equal(emoji.get('crows'), '🐦');
+	assert.equal(formatCard({ suit: 'Rams', rank: 7 }), '7 <:hb_rams:123> Rams');
+	emoji.load([]);
+	assert.equal(emoji.get('rams'), '🐏');
+});

@@ -83,6 +83,14 @@ The bot only makes outbound connections, so it needs no domain, port or SSL. Use
 
 Stop any other copy of the bot (your dev machine) before starting the server one: two instances on the same token answer every command twice.
 
+## Custom emoji
+
+Suits and the Soulstone can use custom emoji (colored badges that read on light and dark themes). They are optional: without them the bot uses plain unicode emoji.
+
+1. `npm run emoji:build` makes the badges in `assets/emoji/` from the Malifaux symbol PNGs (default source `../biggerhat-v3/public/images/Symbols`, or pass a path). It also writes `preview-light.png` and `preview-dark.png` to check them. The art isn't committed (`assets/emoji/` is gitignored).
+2. `npm run emoji:upload` uploads them to the bot as application emoji (shared by every server; existing names are skipped).
+3. Restart the bot. It loads every `hb_*` emoji at startup (`Loaded N custom emoji` in the log); the server needs no files, only the same bot application.
+
 ## Development
 
 ```bash
