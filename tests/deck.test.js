@@ -50,18 +50,44 @@ test('flips keep the best card on a positive modifier and the worst on a negativ
 test('flip outcomes and payouts', () => {
 	assert.equal(resolveFlip(card(9), card(4)), 'win');
 	assert.equal(resolveFlip(card(4), card(9)), 'lose');
-	assert.equal(resolveFlip(card(6, 'Crows'), card(6, 'Tomes')), 'push');
+	assert.equal(resolveFlip(card(6, 'Crows'), card(6, 'Tomes')), 'lose');
 	assert.equal(resolveFlip(red, card(13)), 'win');
 	assert.equal(resolveFlip(black, card(1)), 'lose');
 	assert.equal(flipPayout('win', 50), 100);
-	assert.equal(flipPayout('push', 50), 50);
+	assert.equal(flipPayout('lose', 50), 0);
 	assert.equal(flipPayout('lose', 50), 0);
 });
 
-test('cheating costs half the bet, never less than one', () => {
-	assert.equal(cheatCost(100), 50);
-	assert.equal(cheatCost(7), 4);
-	assert.equal(cheatCost(1), 1);
+test('cheating costs the configured share of the bet, rounded up and never less than one', () => {
+	const { CHEAT_COST_RATIO } = require('../lib/constants');
+	for (const bet of [1, 7, 100, 333]) assert.equal(cheatCost(bet), Math.max(1, Math.ceil(bet * CHEAT_COST_RATIO)));
+});
+
+test('flip has a house edge: with ties going to the House, even perfect use of Cheat Fate returns under 100%', () => {
+	const bet = 100;
+	const pay = (cards, house) => flipPayout(resolveHand(cards, house), bet);
+	let returned = 0;
+	let hands = 0;
+	const deck = buildDeck();
+	for (const player of deck) {
+		for (const house of deck) {
+			if (player === house) continue;
+			const rest = deck.filter((c) => c !== player && c !== house);
+			const dealt = dealOutcome(player, house);
+			let best;
+			if (dealt) {
+				best = flipPayout(dealt, bet);
+			}
+			else {
+				const cheat = rest.reduce((sum, c) => sum + pay([player, c], house), 0) / rest.length - cheatCost(bet);
+				best = Math.max(pay([player], house), cheat);
+			}
+			returned += best;
+			hands++;
+		}
+	}
+	assert.ok(returned / hands / bet < 1, `return was ${returned / hands / bet}`);
+	assert.ok(returned / hands / bet > 0.9);
 });
 
 test('duels burn a cut of the pot, re-flip ties and eventually draw', () => {
@@ -113,7 +139,7 @@ test('flip: the Black Joker loses for whoever flips it, with no second chance', 
 
 	assert.equal(resolveHand([card(3), black], card(1)), 'lose');
 	assert.equal(resolveHand([card(3), card(9)], card(5)), 'win');
-	assert.equal(resolveHand([card(5)], card(5, 'Crows')), 'push');
+	assert.equal(resolveHand([card(5)], card(5, 'Crows')), 'lose');
 });
 
 test('flip: Risk it is only for a player who is winning, and a tie on the new card wins', () => {

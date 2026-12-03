@@ -202,3 +202,15 @@ test('a Jackpot ticket spin is big enough to win the jackpot', () => {
 	const { TICKET_BET, JACKPOT_MIN_BET } = require('../lib/constants');
 	assert.ok(TICKET_BET >= JACKPOT_MIN_BET);
 });
+
+test('a retired item is hidden from the shop and cannot be bought, but holders can still see and use it', () => {
+	const { db, economy, shop } = setup();
+	rich(economy, 1_000);
+	assert.ok(!shop.catalog.some((i) => i.id === 'ticket'));
+	assert.equal(shop.find('ticket').id, 'ticket');
+	assert.throws(() => shop.buy('g', 'u', 'ticket'), { code: 'retired' });
+
+	inventory.add(db, 'g', 'u', 'ticket', 2);
+	assert.equal(shop.stock('g', 'u').ticket, 2);
+	assert.equal(inventory.consume(db, 'g', 'u', 'ticket'), true);
+});

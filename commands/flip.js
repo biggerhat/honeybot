@@ -13,7 +13,6 @@ const { money, accent, outcomeLook } = require('../lib/ui');
 const OUTCOME = {
 	win: { color: COLORS.win, icon: '✅', title: 'Fate smiles on you' },
 	lose: { color: COLORS.lose, icon: '❌', title: 'The House wins' },
-	push: { color: COLORS.push, icon: '➖', title: 'A push: stake returned' },
 };
 
 const fmtMultiplier = (m) => `${Math.round(m * 10) / 10}x`;
