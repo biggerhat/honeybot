@@ -161,3 +161,60 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 	assert.deepEqual(qs, buildQuestions(cast, upgrades));
 	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
 });
+
+test('a tiny category is not asked as often as a huge one, so its question does not keep repeating', () => {
+	let seed = 12345;
+	const rng = (n) => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return Math.floor((seed / 2147483648) * n);
+	};
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => new Date(), rng);
+	const make = (category, i) => ({ text: `${category} ${i}`, choices: ['a', 'b'], answer_index: 0, category });
+	trivia.seed([make('tiny', 0), ...Array.from({ length: 400 }, (_, i) => make('huge', i))]);
+
+	const picks = Array.from({ length: 2000 }, () => trivia.ask('g').question.category);
+	const tinyShare = picks.filter((c) => c === 'tiny').length / picks.length;
+	assert.ok(tinyShare > 0.01 && tinyShare < 0.1, `tiny share was ${tinyShare}`);
+});
+
+function cooldownSetup() {
+	let clock = new Date('2026-01-01T00:00:00Z');
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => clock);
+	trivia.seed([
+		{ text: 'only', choices: ['a', 'b'], answer_index: 0, category: 'geography' },
+		{ text: 'one', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+		{ text: 'two', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+	]);
+	return { trivia, advance: (ms) => { clock = new Date(clock.getTime() + ms); } };
+}
+
+test('a question is on a 24 hour cooldown per server once asked', () => {
+	const { trivia, advance } = cooldownSetup();
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+
+	advance(3_600_000);
+	const blocked = trivia.ask('g', 'geography');
+	assert.equal(blocked.cooldown, true);
+	assert.equal(blocked.resetMs, 23 * 3_600_000);
+	assert.equal(trivia.ask('other', 'geography').question.text, 'only');
+
+	advance(23 * 3_600_000);
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+	assert.equal(trivia.ask('g', 'no such category'), null);
+});
+
+test('random picks skip categories that are cooling down, and still find something when everything is', () => {
+	const { trivia } = cooldownSetup();
+	trivia.ask('g', 'geography');
+	trivia.ask('g', 'big');
+	trivia.ask('g', 'big');
+	const picks = Array.from({ length: 5 }, () => trivia.ask('g'));
+	assert.ok(picks.every((p) => p && p.question));
+
+	const fresh = cooldownSetup().trivia;
+	fresh.ask('g', 'geography');
+	const next = Array.from({ length: 30 }, () => fresh.ask('g').question.category);
+	assert.equal(next.slice(0, 2).includes('geography'), false);
+});

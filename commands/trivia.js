@@ -4,7 +4,7 @@ const {
 const { COLORS, TRIVIA_TIMEOUT_MS, SUBMISSION_REWARD } = require('../lib/constants');
 const { SubmissionError } = require('../lib/submissions');
 const { scoreFor, present } = require('../lib/trivia');
-const { money, mention, medal } = require('../lib/ui');
+const { money, mention, medal, duration } = require('../lib/ui');
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -21,6 +21,9 @@ async function play(interaction, { economy, trivia }) {
 	const asked = trivia.ask(interaction.guildId, category);
 	if (!asked) {
 		return interaction.reply({ content: 'No questions found for that category.', flags: MessageFlags.Ephemeral });
+	}
+	if (asked.cooldown) {
+		return interaction.reply({ content: `Every question in that category was asked here in the last 24 hours. The next one is available in ${duration(asked.resetMs)}, or try another category.`, flags: MessageFlags.Ephemeral });
 	}
 
 	const q = present(asked.question);
