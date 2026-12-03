@@ -73,7 +73,6 @@ test('duels burn a cut of the pot, re-flip ties and eventually draw', () => {
 });
 
 test('cards are shown by number, never as A, J, Q or K', () => {
-	const { buildDeck, formatCard } = require('../lib/deck');
 	const names = buildDeck().filter((c) => !c.joker).map(formatCard);
 	assert.ok(names.every((n) => /^\d{1,2} /.test(n)));
 	assert.ok(names.includes('1 🐏 Rams') && names.includes('13 📖 Tomes'));
