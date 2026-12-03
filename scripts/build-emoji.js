@@ -14,8 +14,8 @@ const GLYPH = 68;
 // Mid-tone colors with a white glyph (contrast 3:1 or better) and a light ring, so they show on white and dark backgrounds.
 const BADGES = [
 	{ name: 'hb_rams', file: 'M4E-Symbol_Ram-White.png', color: '#c8382d' },
-	{ name: 'hb_crows', file: 'M4E-Symbol_Crow-White.png', color: '#6f42c1' },
-	{ name: 'hb_masks', file: 'M4E-Symbol_Mask-White.png', color: '#13816b' },
+	{ name: 'hb_crows', file: 'M4E-Symbol_Crow-White.png', color: '#13816b' },
+	{ name: 'hb_masks', file: 'M4E-Symbol_Mask-White.png', color: '#6f42c1' },
 	{ name: 'hb_tomes', file: 'M4E-Symbol_Tome-White.png', color: '#2563b8' },
 	{ name: 'hb_soulstone', file: 'M4E-Symbol_Soulstone-White.png', color: '#b36b00' },
 ];

@@ -4,7 +4,7 @@
   "description": "HoneyBot: a Malifaux Discord bot with a Honeypot Casino (Soulstones, Fate deck games) and trivia",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "main": "index.js",
   "scripts": {

@@ -21,7 +21,7 @@ function submissionView(submission, remaining) {
 		.setColor(COLORS.trivia)
 		.setTitle('Question awaiting review')
 		.setDescription(`**${submission.text}**\n\n${lines.join('\n')}`)
-		.addFields({ name: 'Submitted by', value: mention(submission.user_id), inline: true }, { name: 'Category', value: submission.category, inline: true })
+		.addFields({ name: 'Submitted by', value: mention(submission.user_id), inline: true }, { name: 'Category', value: submission.category, inline: true }, { name: 'Difficulty', value: '★'.repeat(submission.difficulty), inline: true })
 		.setFooter({ text: `${remaining} waiting. Approving pays the author ${SUBMISSION_REWARD} Soulstones.` });
 	return { embeds: [embed], components: [reviewButtons(submission.id)] };
 }

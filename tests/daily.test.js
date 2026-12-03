@@ -6,7 +6,9 @@ const { createTrivia } = require('../lib/trivia');
 const { createDaily } = require('../lib/daily');
 const { createSubmissions, SubmissionError } = require('../lib/submissions');
 const inventory = require('../lib/inventory');
-const { START_BALANCE, SUBMISSION_REWARD, DAILY_TRIVIA_STREAK_STEP, TRIVIA_POINTS_PER_DIFFICULTY } = require('../lib/constants');
+const {
+	START_BALANCE, SUBMISSION_REWARD, SUBMISSION_MAX_PENDING, DAILY_TRIVIA_STREAK_STEP, TRIVIA_POINTS_PER_DIFFICULTY,
+} = require('../lib/constants');
 
 function setup(start = '2026-12-01T10:00:00Z') {
 	let current = new Date(start);
@@ -97,9 +99,9 @@ test('submissions: validation, duplicates and the pending limit', () => {
 	assert.throws(() => submissions.submit('g', 'u', { ...good, text: 'short' }), /characters/);
 	assert.throws(() => submissions.submit('g', 'u', { text: 'A valid length question?', correct: 'Same', wrong: ['same'] }), /different/);
 	assert.throws(() => submissions.submit('g', 'u', { text: 'A valid length question?', correct: 'Only', wrong: [] }), /1 to 3/);
-	for (let i = 0; i < 4; i++) submissions.submit('g', 'u', { ...good, text: `Another valid question ${i}?` });
+	for (let i = 1; i < SUBMISSION_MAX_PENDING; i++) submissions.submit('g', 'u', { ...good, text: `Another valid question ${i}?` });
 	assert.throws(() => submissions.submit('g', 'u', { ...good, text: 'One question too many?' }), /waiting for review/);
-	assert.equal(submissions.pending('g'), 5);
+	assert.equal(submissions.pending('g'), SUBMISSION_MAX_PENDING);
 });
 
 test('approving adds the question to the pool and pays the author; rejecting does neither', () => {
@@ -163,4 +165,18 @@ test('a shield keeps the daily-trivia streak alive across one missed day', () =>
 	const saved = play('2026-12-04T10:00:00Z', 'u');
 	assert.deepEqual([saved.streak, saved.shielded], [3, true]);
 	assert.equal(inventory.qty(db, 'g', 'u', 'shield'), 0);
+});
+
+test('a submission carries an optional difficulty (default medium) that sets the approved question\'s difficulty', () => {
+	const { db, submissions } = setup();
+	const hard = Number(submissions.submit('g', 'u', { text: 'A deliberately hard question?', correct: 'Yes', wrong: ['No'], difficulty: 3 }));
+	const plain = Number(submissions.submit('g', 'u', { text: 'A question without a level?', correct: 'Yes', wrong: ['No'] }));
+	assert.throws(() => submissions.submit('g', 'u', { text: 'Out of range difficulty?', correct: 'Yes', wrong: ['No'], difficulty: 4 }), /Difficulty/);
+	assert.throws(() => submissions.submit('g', 'u', { text: 'Fractional difficulty?', correct: 'Yes', wrong: ['No'], difficulty: 1.5 }), /Difficulty/);
+
+	submissions.approve('g', hard, 'admin');
+	submissions.approve('g', plain, 'admin');
+	const level = (text) => db.prepare('SELECT difficulty FROM trivia_questions WHERE text = ?').get(text).difficulty;
+	assert.equal(level('A deliberately hard question?'), 3);
+	assert.equal(level('A question without a level?'), 2);
 });

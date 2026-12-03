@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const { COLORS } = require('../lib/constants');
 const { money, CURRENCY } = require('../lib/ui');
 
@@ -22,6 +22,6 @@ module.exports = {
 			.setAuthor(title ? { name: `${title.emoji} ${title.name}` } : null)
 			.setDescription(`${money(wallet.balance)} ${CURRENCY}${blurb ? `\n> ${blurb}` : ''}`)
 			.addFields({ name: 'Rank', value: `#${rank}`, inline: true }, { name: 'Daily streak', value: `${wallet.daily_streak}`, inline: true });
-		return interaction.reply({ embeds: [embed] });
+		return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
 	},
 };

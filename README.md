@@ -65,7 +65,7 @@ All state is one SQLite file (`data/honeybot.sqlite`, or `DATABASE_PATH`) on the
 
 The bot only makes outbound connections, so it needs no domain, port or SSL. Use a background process (Forge runs it under Supervisor), not pm2: one process manager per machine.
 
-1. On the server, check `node -v` (20 or newer), then clone the repo to `/home/forge/honeybot` (or create a git site pointed at it with zero-downtime deployments **off**).
+1. On the server, check `node -v` (22 or newer), then clone the repo to `/home/forge/honeybot` (or create a git site pointed at it with zero-downtime deployments **off**).
 2. Put the config in the site's environment (or `/home/forge/honeybot/.env`), keeping the data **outside** the checkout:
    ```
    DISCORD_TOKEN=...

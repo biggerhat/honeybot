@@ -115,7 +115,7 @@ test('generated questions are valid, deterministic and skip unusable characters'
 });
 
 test('stat questions put the true value among nearby numbers, never negative', () => {
-	const qs = buildQuestions([character('Low', 'Guild', { health: 0, defense: null, willpower: null, speed: null, cost: null }), ...roster]);
+	const qs = buildQuestions([character('Low', 'Guild', { health: 0, defense: null, willpower: null, speed: null, cost: null }), ...roster], [], { skip: [] });
 	const q = qs.find((x) => x.text.includes('Health of Low'));
 	assert.equal(q.choices[q.answer_index], '0');
 	assert.ok(q.choices.every((c) => Number(c) >= 0));
@@ -146,7 +146,7 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 		character('Frog', 'Bayou', { slug: 'frog' }),
 	];
 	const upgrades = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => ({ game_mode_type: 'standard', name: `Up ${i}`, faction_label: f, type_label: ['Gear', 'Aspect', 'Style', 'Luxury'][i] }));
-	const qs = buildQuestions(cast, upgrades);
+	const qs = buildQuestions(cast, upgrades, { skip: [] });
 
 	const keyword = qs.find((q) => q.text === 'Which of these is a keyword of Boss?');
 	assert.ok(['Gamin', 'Witch'].includes(keyword.choices[keyword.answer_index]));
@@ -159,7 +159,7 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 	const upgrade = qs.find((q) => q.text === 'Which faction can use the upgrade Up 1?');
 	assert.equal(upgrade.choices[upgrade.answer_index], 'Outcasts');
 	assert.ok(qs.some((q) => q.text === 'What type of upgrade is Up 2?'));
-	assert.deepEqual(qs, buildQuestions(cast, upgrades));
+	assert.deepEqual(qs, buildQuestions(cast, upgrades, { skip: [] }));
 	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
 });
 
@@ -247,4 +247,127 @@ test('random picks skip categories that are cooling down, and still find somethi
 	fresh.ask('g', 'geography');
 	const next = Array.from({ length: 30 }, () => fresh.ask('g').question.category);
 	assert.equal(next.slice(0, 2).includes('geography'), false);
+});
+
+test('by default the generator leaves out raw stat questions and upgrade-type questions', () => {
+	const kw = (name) => ({ game_mode_type: 'standard', name });
+	const cast = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => character(`Model${i}`, f, { slug: `m${i}`, keywords: [kw(`K${i}`)] }));
+	const upgrades = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => ({ game_mode_type: 'standard', name: `Up ${i}`, faction_label: f, type_label: ['Gear', 'Aspect', 'Style', 'Luxury'][i] }));
+
+	const kept = buildQuestions(cast, upgrades);
+	assert.ok(!kept.some((q) => /^What is the (Health|Defense|Willpower|Speed|Cost) of/.test(q.text)));
+	assert.ok(!kept.some((q) => q.text.startsWith('What type of upgrade')));
+	assert.ok(kept.some((q) => q.text.startsWith('Which faction does')));
+	assert.ok(kept.some((q) => q.text.startsWith('Which faction can use the upgrade')));
+	assert.ok(kept.every((q) => !('kind' in q)));
+
+	const all = buildQuestions(cast, upgrades, { skip: [] });
+	assert.ok(all.some((q) => q.text.startsWith('What is the')));
+	assert.ok(all.some((q) => q.text.startsWith('What type of upgrade')));
+});
+
+test('dropping a kind retires its questions on the next sync, and bringing it back revives them', () => {
+	const { trivia } = setup();
+	const cast = [character('A', 'Guild'), character('B', 'Arcanists'), character('C', 'Neverborn'), character('D', 'Outcasts')];
+	const everything = buildQuestions(cast, [], { skip: [] });
+	const trimmed = buildQuestions(cast);
+	assert.ok(trimmed.length < everything.length);
+
+	trivia.sync(SOURCE, everything);
+	const result = trivia.sync(SOURCE, trimmed);
+	assert.equal(result.retired, everything.length - trimmed.length);
+	assert.equal(trivia.sync(SOURCE, everything).revived, everything.length - trimmed.length);
+});
+
+test('a question an admin disabled stays disabled across a sync, until they enable it again', () => {
+	const { db, trivia } = setup();
+	const generated = buildQuestions([character('A', 'Guild'), character('B', 'Arcanists'), character('C', 'Neverborn'), character('D', 'Outcasts')]);
+	trivia.sync(SOURCE, generated);
+	const row = db.prepare('SELECT id FROM trivia_questions WHERE text = ?').get(generated[0].text);
+
+	trivia.setActive(row.id, false);
+	trivia.sync(SOURCE, generated.slice(1));
+	assert.equal(trivia.sync(SOURCE, generated).revived, 0);
+	assert.equal(db.prepare('SELECT active FROM trivia_questions WHERE id = ?').get(row.id).active, 0);
+
+	trivia.setActive(row.id, true);
+	assert.equal(db.prepare('SELECT active, blocked FROM trivia_questions WHERE id = ?').get(row.id).active, 1);
+});
+
+test('a titled Master is only offered against titled models, so the title does not give it away', () => {
+	const cast = [
+		character('Boss, The Big One', 'Guild', { station: 'master', slug: 'boss' }),
+		character('Plain Guy', 'Guild', { slug: 'a' }),
+		character('Plain Gal', 'Guild', { slug: 'b' }),
+		character('Plain Kid', 'Guild', { slug: 'c' }),
+		character('Henchman, The Hired', 'Guild', { slug: 'd' }),
+		character('Other, The Second', 'Guild', { slug: 'e' }),
+		character('Third, The Last', 'Guild', { slug: 'f' }),
+		character('Fourth, The Odd', 'Neverborn', { slug: 'g' }),
+	];
+	const q = buildQuestions(cast, [], { skip: [] }).find((x) => x.text === 'Which of these is a Master of the Guild faction?');
+	assert.ok(q);
+	assert.equal(q.choices[q.answer_index], 'Boss, The Big One');
+	assert.ok(q.choices.every((c) => c.includes(',')), q.choices.join(' | '));
+
+	const few = cast.filter((c) => !/Other|Third/.test(c.display_name));
+	assert.ok(!buildQuestions(few, [], { skip: [] }).some((x) => x.text.startsWith('Which of these is a Master')));
+});
+
+test('totem questions offer the other versions\' totems and never the same character under another title', () => {
+	const totem = (name, slug) => character(name, 'Guild', { slug, station: 'totem' });
+	const cast = [
+		character('Anya, Rail Magnate', 'Guild', { station: 'master', slug: 'anya-1', totem_slug: 'bull' }),
+		character('Anya, The Resolute', 'Guild', { station: 'master', slug: 'anya-2', totem_slug: 'sovereign' }),
+		character('Hat, One', 'Guild', { station: 'master', slug: 'hat-1', totem_slug: 'chompy' }),
+		character('Hat, Two', 'Guild', { station: 'master', slug: 'hat-2', totem_slug: 'ikiryo' }),
+		character('Extra, One', 'Guild', { station: 'master', slug: 'x1', totem_slug: 'w' }),
+		character('More, Two', 'Guild', { station: 'master', slug: 'x2', totem_slug: 'r' }),
+		totem('The Brass Bull', 'bull'), totem('Sovereign', 'sovereign'),
+		totem('Chompy, Hungry', 'chompy'), totem('Chompy, Fed', 'ikiryo'),
+		totem('Wendigo', 'w'), totem('Wretch', 'r'),
+	];
+	const ask = (name) => buildQuestions(cast, [], { skip: [] }).find((x) => x.text === `Which model is the Totem of ${name}?`);
+
+	const anya = ask('Anya, Rail Magnate');
+	assert.equal(anya.choices[anya.answer_index], 'The Brass Bull');
+	assert.ok(anya.choices.includes('Sovereign'), anya.choices.join(' | '));
+
+	const hat = ask('Hat, One');
+	assert.equal(hat.choices[hat.answer_index], 'Chompy, Hungry');
+	assert.ok(!hat.choices.includes('Chompy, Fed'), hat.choices.join(' | '));
+});
+
+test('community questions get a guaranteed share of random picks even next to a huge generated pool', () => {
+	let seed = 99;
+	const rng = (n) => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return Math.floor((seed / 2147483648) * n);
+	};
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => new Date(), rng, 0);
+	const make = (i, source) => ({ text: `${source} question ${i}`, choices: ['a', 'b'], answer_index: 0, category: source === 'community' ? 'community' : 'characters', source });
+	trivia.seed([...Array.from({ length: 5 }, (_, i) => make(i, 'community')), ...Array.from({ length: 1000 }, (_, i) => make(i, 'biggerhat'))]);
+
+	const picks = Array.from({ length: 1000 }, () => trivia.ask('g').question.source);
+	const share = picks.filter((s) => s === 'community').length / picks.length;
+	assert.ok(share > 0.4 && share < 0.6, `community share was ${share}`);
+	assert.equal(trivia.ask('g', 'characters').question.source, 'biggerhat');
+});
+
+test('keep takes a stable percentage of the generated questions and the rest retire on sync', () => {
+	const { trivia } = setup();
+	const factions = ['Guild', 'Arcanists', 'Neverborn', 'Outcasts'];
+	const cast = Array.from({ length: 200 }, (_, i) => character(`Model ${i}`, factions[i % 4], { slug: `m${i}` }));
+
+	const all = buildQuestions(cast, [], { skip: [] });
+	const tenth = buildQuestions(cast, [], { skip: [], keep: 10 });
+	assert.deepEqual(tenth, buildQuestions(cast, [], { skip: [], keep: 10 }));
+	assert.ok(tenth.length > all.length * 0.05 && tenth.length < all.length * 0.15, `${tenth.length} of ${all.length}`);
+	assert.ok(tenth.every((q) => all.some((a) => a.text === q.text)));
+	assert.deepEqual(buildQuestions(cast, [], { skip: [], keep: 100 }), all);
+	assert.equal(buildQuestions(cast, [], { skip: [], keep: 0 }).length, 0);
+
+	trivia.sync(SOURCE, all);
+	assert.equal(trivia.sync(SOURCE, tenth).retired, all.length - tenth.length);
 });
