@@ -2,7 +2,7 @@
 // Usage: npm run import:questions [-- --skip=kind,kind] [--keep=percent] [--all]
 // By default some kinds are left out (DEFAULT_SKIP) and only DEFAULT_KEEP_PERCENT of the rest is kept (both in
 // lib/generator.js). --all builds everything; --skip= replaces the kind list; --keep= sets the percentage.
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const { open } = require('../lib/db');
 const { createTrivia } = require('../lib/trivia');
 const {

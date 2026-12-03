@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const path = require('node:path');
 const { open } = require('../lib/db');
 const { backup } = require('../lib/backup');
