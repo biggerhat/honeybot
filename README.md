@@ -13,7 +13,7 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/help` | Player help by topic (getting started, casino, trivia, shop, and admin for Manage Server); only the asker sees it |
 | `/balance [user]`, `/leaderboard [weekly]` | Wallet and rank; the richest players |
 | `/flip bet` | Cheat Fate: beat the House's card. Pay half your bet to flip a second card and keep the better one. Red Joker beats everything, Black Joker loses to everything, ties push |
-| `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). The Red Joker is a wild Ace; the Black Joker busts whoever draws it, dealer included |
+| `/blackjack bet` | Blackjack on the Fate deck (Hit / Stand / Double, blackjack pays 3:2). Cards are numbered 1-13 like the real deck: a 1 counts 1 or 11, 11-13 count 10. The Red Joker is a wild 1 (not an automatic win); the Black Joker busts whoever draws it, dealer included |
 | `/slots bet [ticket]` | Three reels: suits, Soulstones and the Red Joker. Three Red Jokers on a bet of 10+ wins the server jackpot. `ticket:true` spends a Jackpot ticket for a free 10-Soulstone spin |
 | `/jackpot` | The current jackpot and the pay table |
 | `/duel opponent bet` | PvP: highest card takes the pot; 5% of the pot feeds the jackpot. Ties re-flip, then draw |

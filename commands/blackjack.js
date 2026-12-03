@@ -30,7 +30,7 @@ const buttons = (canDouble, disabled = false) => new ActionRowBuilder().addCompo
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('blackjack')
-		.setDescription('Blackjack on the Fate deck: Red Joker is a wild Ace, Black Joker busts you')
+		.setDescription('Blackjack on the Fate deck: Red Joker is a wild 1 (1 or 11), Black Joker busts you')
 		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
 	async execute(interaction, ctx) {
