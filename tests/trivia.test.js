@@ -177,3 +177,44 @@ test('a tiny category is not asked as often as a huge one, so its question does 
 	const tinyShare = picks.filter((c) => c === 'tiny').length / picks.length;
 	assert.ok(tinyShare > 0.01 && tinyShare < 0.1, `tiny share was ${tinyShare}`);
 });
+
+function cooldownSetup() {
+	let clock = new Date('2026-01-01T00:00:00Z');
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => clock);
+	trivia.seed([
+		{ text: 'only', choices: ['a', 'b'], answer_index: 0, category: 'geography' },
+		{ text: 'one', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+		{ text: 'two', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+	]);
+	return { trivia, advance: (ms) => { clock = new Date(clock.getTime() + ms); } };
+}
+
+test('a question is on a 24 hour cooldown per server once asked', () => {
+	const { trivia, advance } = cooldownSetup();
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+
+	advance(3_600_000);
+	const blocked = trivia.ask('g', 'geography');
+	assert.equal(blocked.cooldown, true);
+	assert.equal(blocked.resetMs, 23 * 3_600_000);
+	assert.equal(trivia.ask('other', 'geography').question.text, 'only');
+
+	advance(23 * 3_600_000);
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+	assert.equal(trivia.ask('g', 'no such category'), null);
+});
+
+test('random picks skip categories that are cooling down, and still find something when everything is', () => {
+	const { trivia } = cooldownSetup();
+	trivia.ask('g', 'geography');
+	trivia.ask('g', 'big');
+	trivia.ask('g', 'big');
+	const picks = Array.from({ length: 5 }, () => trivia.ask('g'));
+	assert.ok(picks.every((p) => p && p.question));
+
+	const fresh = cooldownSetup().trivia;
+	fresh.ask('g', 'geography');
+	const next = Array.from({ length: 30 }, () => fresh.ask('g').question.category);
+	assert.equal(next.slice(0, 2).includes('geography'), false);
+});
