@@ -6,13 +6,13 @@ const { FateDeck, formatCard } = require('../lib/deck');
 const { handValue, dealerPlay, settle, payout } = require('../lib/blackjack');
 const { InsufficientFunds } = require('../lib/economy');
 const { takeStake } = require('../lib/casino');
-const { money } = require('../lib/ui');
+const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
-	blackjack: { color: COLORS.win, title: 'Blackjack! Pays 3:2' },
-	win: { color: COLORS.win, title: 'You win' },
-	push: { color: COLORS.push, title: 'Push: stake returned' },
-	lose: { color: COLORS.lose, title: 'The House wins' },
+	blackjack: { color: COLORS.win, icon: '✅', title: 'Blackjack! Pays 3:2' },
+	win: { color: COLORS.win, icon: '✅', title: 'You win' },
+	push: { color: COLORS.push, icon: '➖', title: 'Push: stake returned' },
+	lose: { color: COLORS.lose, icon: '❌', title: 'The House wins' },
 };
 
 const describe = (cards) => {
@@ -36,7 +36,8 @@ module.exports = {
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
-		const cardBack = ctx.shop.worn(guildId, user.id).cardback?.glyph ?? '🂠';
+		const worn = ctx.shop.worn(guildId, user.id);
+		const cardBack = worn.cardback?.glyph ?? '🂠';
 		const baseBet = interaction.options.getInteger('bet', true);
 
 		const stake = await takeStake(interaction, ctx, baseBet, 'blackjack:bet');
@@ -49,7 +50,7 @@ module.exports = {
 		let done = false;
 
 		const board = (reveal) => new EmbedBuilder()
-			.setColor(COLORS.gold)
+			.setColor(accent(worn, COLORS.gold))
 			.setTitle('Fate blackjack')
 			.setDescription([
 				`${user} bets ${money(bet)}`,
@@ -66,9 +67,10 @@ module.exports = {
 				const back = payout(outcome, bet);
 				stake.settle(back, `blackjack:${outcome}`);
 				const net = back - bet;
+				const look = outcomeLook(worn, OUTCOME[outcome]);
 				const embed = board(true)
-					.setColor(OUTCOME[outcome].color)
-					.setTitle(OUTCOME[outcome].title)
+					.setColor(look.color)
+					.setTitle(look.title)
 					.addFields({ name: 'Result', value: `${net >= 0 ? '+' : ''}${net.toLocaleString('en-US')}${note} → ${money(economy.balance(guildId, user.id))}` });
 				await message.edit({ embeds: [embed], components: [buttons(false, true)] });
 			}

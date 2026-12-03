@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { COLORS } = require('../lib/constants');
-const { money, mention, medal } = require('../lib/ui');
+const { money, mention, medal, accent } = require('../lib/ui');
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -17,7 +17,7 @@ module.exports = {
 		const lines = rows.map((r, i) => `${medal(i)} ${titles.get(r.user_id)?.emoji ?? ''} ${mention(r.user_id)} ${money(r.balance)}`);
 
 		const embed = new EmbedBuilder()
-			.setColor(COLORS.gold)
+			.setColor(accent(shop.worn(interaction.guildId, rows[0]?.user_id), COLORS.gold))
 			.setTitle(weekly ? 'Honeypot Casino: this week\'s top earners' : 'Honeypot Casino: high rollers')
 			.setDescription(lines.join('\n') || 'Nobody has played yet. Try `/daily`.');
 		return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });

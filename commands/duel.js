@@ -5,7 +5,7 @@ const { COLORS, MIN_BET, MAX_BET, DUEL_ACCEPT_MS, DUEL_CUT } = require('../lib/c
 const { FateDeck, formatCard } = require('../lib/deck');
 const { resolveDuel, duelPayout } = require('../lib/games');
 const { InsufficientFunds } = require('../lib/economy');
-const { money } = require('../lib/ui');
+const { money, accent } = require('../lib/ui');
 
 const row = (disabled = false) => new ActionRowBuilder().addComponents(
 	new ButtonBuilder().setCustomId('duel:accept').setLabel('Accept').setStyle(ButtonStyle.Success).setDisabled(disabled),
@@ -19,7 +19,7 @@ module.exports = {
 		.addUserOption((o) => o.setName('opponent').setDescription('Who to challenge').setRequired(true))
 		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones each player stakes').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
-	async execute(interaction, { economy, stakes, busy }) {
+	async execute(interaction, { economy, stakes, busy, shop }) {
 		const { guildId, user } = interaction;
 		const opponent = interaction.options.getUser('opponent', true);
 		const bet = interaction.options.getInteger('bet', true);
@@ -45,7 +45,7 @@ module.exports = {
 		locks.forEach((l) => busy.add(l));
 
 		const invite = new EmbedBuilder()
-			.setColor(COLORS.gold)
+			.setColor(accent(shop.worn(guildId, user.id), COLORS.gold))
 			.setTitle('A Fate duel')
 			.setDescription(`${user} challenges ${opponent} for ${money(bet)} each.\nHighest card takes the pot (${Math.round(DUEL_CUT * 100)}% feeds the jackpot).`);
 
@@ -101,7 +101,7 @@ module.exports = {
 					stakes.settle(stakeId, winner === 0 ? prize : 0, 'duel:win');
 					stakes.settle(opponentStake, winner === 1 ? prize : 0, 'duel:win');
 					economy.feedJackpot(guildId, pot - prize);
-					result.setColor(COLORS.win).setDescription(`${players[winner]} wins ${money(prize)}!`);
+					result.setColor(accent(shop.worn(guildId, players[winner].id), COLORS.win)).setDescription(`${players[winner]} wins ${money(prize)}!`);
 				}
 				await i.update({ content: '', embeds: [result], components: [row(true)] });
 			}
