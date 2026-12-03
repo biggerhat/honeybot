@@ -149,3 +149,31 @@ test('an admin can clear a player\'s profile text', () => {
 	assert.deepEqual(profiles.get('g', 'u'), { blurb: null, win_line: null });
 	assert.equal(profiles.clear('g', 'nobody'), false);
 });
+
+test('consumables can be bought in bulk, charged once, and respect the stock limit', () => {
+	const { economy, shop } = setup();
+	rich(economy, 1_000);
+	const before = economy.balance('g', 'u');
+	shop.buy('g', 'u', 'shield', 3);
+	const price = shop.catalog.find((i) => i.id === 'shield').price;
+	assert.equal(shop.stock('g', 'u').shield, 3);
+	assert.equal(economy.balance('g', 'u'), before - price * 3);
+
+	assert.throws(() => shop.buy('g', 'u', 'shield', SHOP_MAX_STOCK), { code: 'full', message: /already have 3, so you can buy 2 more/ });
+	assert.equal(economy.balance('g', 'u'), before - price * 3);
+	shop.buy('g', 'u', 'shield', SHOP_MAX_STOCK - 3);
+	assert.equal(shop.stock('g', 'u').shield, SHOP_MAX_STOCK);
+});
+
+test('bulk orders reject bad quantities, cosmetics in bulk, and orders the player cannot afford', () => {
+	const { economy, shop } = setup();
+	rich(economy, 1_000);
+	assert.throws(() => shop.buy('g', 'u', 'shield', 0), { code: 'quantity' });
+	assert.throws(() => shop.buy('g', 'u', 'shield', 1.5), { code: 'quantity' });
+	assert.throws(() => shop.buy('g', 'u', 'collector', 2), { code: 'single' });
+
+	const broke = economy.balance('g', 'u');
+	economy.adjust('g', 'u', -(broke - 100), 'test');
+	assert.throws(() => shop.buy('g', 'u', 'shield', 5), InsufficientFunds);
+	assert.equal(shop.stock('g', 'u').shield ?? 0, 0);
+});

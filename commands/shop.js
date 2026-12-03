@@ -31,12 +31,13 @@ const handlers = {
 	async buy(interaction, { shop }) {
 		const { guildId, user } = interaction;
 		try {
-			const item = shop.buy(guildId, user.id, interaction.options.getString('item', true));
+			const quantity = interaction.options.getInteger('quantity') ?? 1;
+			const item = shop.buy(guildId, user.id, interaction.options.getString('item', true), quantity);
 			if (KINDS[item.kind].equippable) {
 				shop.equip(guildId, user.id, item.id);
 				return interaction.reply(`${user} bought and is now using **${label(item)}** for ${money(item.price)}.`);
 			}
-			return interaction.reply(ephemeral(`Bought **${label(item)}** for ${money(item.price)}.`));
+			return interaction.reply(ephemeral(`Bought ${quantity > 1 ? `**${quantity}x ${label(item)}**` : `**${label(item)}**`} for ${money(item.price * quantity)}.`));
 		}
 		catch (err) {
 			if (err instanceof ShopError) return interaction.reply(ephemeral(err.message));
@@ -81,7 +82,8 @@ module.exports = {
 		.setDescription('Spend Soulstones on cosmetics and consumables')
 		.addSubcommand((s) => s.setName('list').setDescription('See what is for sale'))
 		.addSubcommand((s) => s.setName('buy').setDescription('Buy an item')
-			.addStringOption((o) => o.setName('item').setDescription('Which item').setRequired(true).setAutocomplete(true)))
+			.addStringOption((o) => o.setName('item').setDescription('Which item').setRequired(true).setAutocomplete(true))
+			.addIntegerOption((o) => o.setName('quantity').setDescription(`How many, for consumables (up to ${SHOP_MAX_STOCK} held at once)`).setMinValue(1).setMaxValue(SHOP_MAX_STOCK)))
 		.addSubcommand((s) => s.setName('equip').setDescription('Use a cosmetic you own')
 			.addStringOption((o) => o.setName('item').setDescription('Which item').setRequired(true).setAutocomplete(true)))
 		.addSubcommand((s) => s.setName('unequip').setDescription('Go back to the default look')
