@@ -190,6 +190,7 @@ test('answers recorded with zero points do not count toward the limit', () => {
 	const { trivia } = setup();
 	for (let i = 0; i < 5; i++) trivia.record(trivia.ask('g').askedId, 'u', true, 0);
 	assert.equal(trivia.rateStatus('g', 'u').used, 0);
+});
 
 test('a tiny category is not asked as often as a huge one, so its question does not keep repeating', () => {
 	let seed = 12345;
