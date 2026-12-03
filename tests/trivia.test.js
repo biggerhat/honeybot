@@ -115,7 +115,7 @@ test('generated questions are valid, deterministic and skip unusable characters'
 });
 
 test('stat questions put the true value among nearby numbers, never negative', () => {
-	const qs = buildQuestions([character('Low', 'Guild', { health: 0, defense: null, willpower: null, speed: null, cost: null }), ...roster]);
+	const qs = buildQuestions([character('Low', 'Guild', { health: 0, defense: null, willpower: null, speed: null, cost: null }), ...roster], [], { skip: [] });
 	const q = qs.find((x) => x.text.includes('Health of Low'));
 	assert.equal(q.choices[q.answer_index], '0');
 	assert.ok(q.choices.every((c) => Number(c) >= 0));
@@ -146,7 +146,7 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 		character('Frog', 'Bayou', { slug: 'frog' }),
 	];
 	const upgrades = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => ({ game_mode_type: 'standard', name: `Up ${i}`, faction_label: f, type_label: ['Gear', 'Aspect', 'Style', 'Luxury'][i] }));
-	const qs = buildQuestions(cast, upgrades);
+	const qs = buildQuestions(cast, upgrades, { skip: [] });
 
 	const keyword = qs.find((q) => q.text === 'Which of these is a keyword of Boss?');
 	assert.ok(['Gamin', 'Witch'].includes(keyword.choices[keyword.answer_index]));
@@ -159,7 +159,7 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 	const upgrade = qs.find((q) => q.text === 'Which faction can use the upgrade Up 1?');
 	assert.equal(upgrade.choices[upgrade.answer_index], 'Outcasts');
 	assert.ok(qs.some((q) => q.text === 'What type of upgrade is Up 2?'));
-	assert.deepEqual(qs, buildQuestions(cast, upgrades));
+	assert.deepEqual(qs, buildQuestions(cast, upgrades, { skip: [] }));
 	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
 });
 
@@ -247,4 +247,49 @@ test('random picks skip categories that are cooling down, and still find somethi
 	fresh.ask('g', 'geography');
 	const next = Array.from({ length: 30 }, () => fresh.ask('g').question.category);
 	assert.equal(next.slice(0, 2).includes('geography'), false);
+});
+
+test('by default the generator leaves out raw stat questions and upgrade-type questions', () => {
+	const kw = (name) => ({ game_mode_type: 'standard', name });
+	const cast = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => character(`Model${i}`, f, { slug: `m${i}`, keywords: [kw(`K${i}`)] }));
+	const upgrades = ['Guild', 'Outcasts', 'Neverborn', 'Bayou'].map((f, i) => ({ game_mode_type: 'standard', name: `Up ${i}`, faction_label: f, type_label: ['Gear', 'Aspect', 'Style', 'Luxury'][i] }));
+
+	const kept = buildQuestions(cast, upgrades);
+	assert.ok(!kept.some((q) => /^What is the (Health|Defense|Willpower|Speed|Cost) of/.test(q.text)));
+	assert.ok(!kept.some((q) => q.text.startsWith('What type of upgrade')));
+	assert.ok(kept.some((q) => q.text.startsWith('Which faction does')));
+	assert.ok(kept.some((q) => q.text.startsWith('Which faction can use the upgrade')));
+	assert.ok(kept.every((q) => !('kind' in q)));
+
+	const all = buildQuestions(cast, upgrades, { skip: [] });
+	assert.ok(all.some((q) => q.text.startsWith('What is the')));
+	assert.ok(all.some((q) => q.text.startsWith('What type of upgrade')));
+});
+
+test('dropping a kind retires its questions on the next sync, and bringing it back revives them', () => {
+	const { trivia } = setup();
+	const cast = [character('A', 'Guild'), character('B', 'Arcanists'), character('C', 'Neverborn'), character('D', 'Outcasts')];
+	const everything = buildQuestions(cast, [], { skip: [] });
+	const trimmed = buildQuestions(cast);
+	assert.ok(trimmed.length < everything.length);
+
+	trivia.sync(SOURCE, everything);
+	const result = trivia.sync(SOURCE, trimmed);
+	assert.equal(result.retired, everything.length - trimmed.length);
+	assert.equal(trivia.sync(SOURCE, everything).revived, everything.length - trimmed.length);
+});
+
+test('a question an admin disabled stays disabled across a sync, until they enable it again', () => {
+	const { db, trivia } = setup();
+	const generated = buildQuestions([character('A', 'Guild'), character('B', 'Arcanists'), character('C', 'Neverborn'), character('D', 'Outcasts')]);
+	trivia.sync(SOURCE, generated);
+	const row = db.prepare('SELECT id FROM trivia_questions WHERE text = ?').get(generated[0].text);
+
+	trivia.setActive(row.id, false);
+	trivia.sync(SOURCE, generated.slice(1));
+	assert.equal(trivia.sync(SOURCE, generated).revived, 0);
+	assert.equal(db.prepare('SELECT active FROM trivia_questions WHERE id = ?').get(row.id).active, 0);
+
+	trivia.setActive(row.id, true);
+	assert.equal(db.prepare('SELECT active, blocked FROM trivia_questions WHERE id = ?').get(row.id).active, 1);
 });

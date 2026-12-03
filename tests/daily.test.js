@@ -6,7 +6,9 @@ const { createTrivia } = require('../lib/trivia');
 const { createDaily } = require('../lib/daily');
 const { createSubmissions, SubmissionError } = require('../lib/submissions');
 const inventory = require('../lib/inventory');
-const { START_BALANCE, SUBMISSION_REWARD, DAILY_TRIVIA_STREAK_STEP, TRIVIA_POINTS_PER_DIFFICULTY } = require('../lib/constants');
+const {
+	START_BALANCE, SUBMISSION_REWARD, SUBMISSION_MAX_PENDING, DAILY_TRIVIA_STREAK_STEP, TRIVIA_POINTS_PER_DIFFICULTY,
+} = require('../lib/constants');
 
 function setup(start = '2026-12-01T10:00:00Z') {
 	let current = new Date(start);
@@ -97,9 +99,9 @@ test('submissions: validation, duplicates and the pending limit', () => {
 	assert.throws(() => submissions.submit('g', 'u', { ...good, text: 'short' }), /characters/);
 	assert.throws(() => submissions.submit('g', 'u', { text: 'A valid length question?', correct: 'Same', wrong: ['same'] }), /different/);
 	assert.throws(() => submissions.submit('g', 'u', { text: 'A valid length question?', correct: 'Only', wrong: [] }), /1 to 3/);
-	for (let i = 0; i < 4; i++) submissions.submit('g', 'u', { ...good, text: `Another valid question ${i}?` });
+	for (let i = 1; i < SUBMISSION_MAX_PENDING; i++) submissions.submit('g', 'u', { ...good, text: `Another valid question ${i}?` });
 	assert.throws(() => submissions.submit('g', 'u', { ...good, text: 'One question too many?' }), /waiting for review/);
-	assert.equal(submissions.pending('g'), 5);
+	assert.equal(submissions.pending('g'), SUBMISSION_MAX_PENDING);
 });
 
 test('approving adds the question to the pool and pays the author; rejecting does neither', () => {
