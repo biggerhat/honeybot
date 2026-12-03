@@ -46,6 +46,8 @@ const ctx = {
 	daily: createDaily(db, { trivia, economy }),
 	submissions: createSubmissions(db, { trivia, economy }),
 	busy: new Set(),
+	// When set, community trivia is reviewed (and questions disabled) only in this server; approved questions still go to every server.
+	reviewGuildId: process.env.TRIVIA_REVIEW_GUILD_ID || null,
 };
 // Anything still escrowed means the bot died mid-game: give those stakes back before anyone plays.
 const refunded = ctx.stakes.recover();
