@@ -28,6 +28,8 @@ Soulstones are play money only: no purchases, no cash-out. Keep it that way (Dis
 | `/trivia stats [user]`, `/trivia leaderboard` | Trivia records, including the daily streak |
 | `/triviaadmin ...` | Manage Server only: `channel` (daily question + UTC hour), `off`, `post-now`, `review` (approve/reject submissions), `disable`/`enable` (by the Q# in the footer), `status` |
 
+**Community trivia review:** by default each server reviews its own submissions, but an approved question joins one pool shared by every server. To review for all servers in one place, set `TRIVIA_REVIEW_GUILD_ID` to that server's ID: `/triviaadmin review`, `disable` and `enable` then work only there (Manage Server), the queue holds every server's submissions (each shows the server it came from), and an approved question pays its author the reward in the wallet of the server it was submitted in. Leave it empty and nothing changes.
+
 **Daily trivia:** with a channel set, the bot posts one question a day. Everyone gets one try with no time limit; the previous question closes and reveals its answer when the next is posted. Answering correctly on consecutive days builds a streak bonus. Rounds are stored in the database, so the buttons survive restarts.
 
 **Consumables:** Streak shield (saves a `/daily` or daily-trivia streak across one missed day, used automatically), Trivia 50/50 and Jackpot ticket. At most 5 of each.
@@ -73,6 +75,7 @@ The bot only makes outbound connections, so it needs no domain, port or SSL. Use
    DATABASE_PATH=/home/forge/honeybot-data/honeybot.sqlite
    BACKUP_DIR=/home/forge/honeybot-data/backups
    ALERT_CHANNEL_ID=            # optional
+   TRIVIA_REVIEW_GUILD_ID=      # optional, see below
    ```
 3. Run once by hand: `npm ci --omit=dev && npm run deploy && npm run import:questions`.
 4. **Processes tab > Add background process** (on the server or the site): name `honeybot`, command `node index.js`, working directory `/home/forge/honeybot`, user `forge`, 1 process. Forge still names the Supervisor program `daemon-<id>`; note the id.

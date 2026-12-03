@@ -98,7 +98,7 @@ async function submit(interaction, { submissions }) {
 		if (!(err instanceof SubmissionError)) throw err;
 		return interaction.reply({ content: err.message, flags: MessageFlags.Ephemeral });
 	}
-	return interaction.reply({ content: `Thanks! An admin will review it. If it's approved you earn ${money(SUBMISSION_REWARD)}.`, flags: MessageFlags.Ephemeral });
+	return interaction.reply({ content: `Thanks! A moderator will review it. If it's approved it joins the question pool and you earn ${money(SUBMISSION_REWARD)} in this server.`, flags: MessageFlags.Ephemeral });
 }
 
 async function stats(interaction, { trivia, daily }) {
