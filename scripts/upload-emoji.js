@@ -1,6 +1,6 @@
 // Uploads assets/emoji/*.png (from `npm run emoji:build`) as application emoji for the bot. Existing names are skipped.
 // Application emoji belong to the bot, so every server it is in can show them. Restart the bot to pick up new ones.
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const fs = require('node:fs');
 const path = require('node:path');
 const { REST, Routes } = require('discord.js');

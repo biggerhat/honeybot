@@ -1,6 +1,6 @@
 // Generates trivia questions from the BiggerHat character API and syncs them into the database.
 // Usage: npm run import:questions
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const { open } = require('../lib/db');
 const { createTrivia } = require('../lib/trivia');
 const { buildQuestions, SOURCE } = require('../lib/generator');
