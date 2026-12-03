@@ -16,6 +16,8 @@ const buttons = (choices, disabled = false, correctIndex = null) => new ActionRo
 		.setDisabled(disabled)),
 );
 
+const waitText = (ms) => (ms >= 60_000 ? `${Math.ceil(ms / 60_000)} min` : `${Math.max(1, Math.ceil(ms / 1000))}s`);
+
 async function play(interaction, { economy, trivia }) {
 	const category = interaction.options.getString('category');
 	const asked = trivia.ask(interaction.guildId, category);
@@ -45,30 +47,38 @@ async function play(interaction, { economy, trivia }) {
 			return i.reply({ content: 'You already locked in an answer.', flags: MessageFlags.Ephemeral });
 		}
 		answers.set(i.user.id, { index: Number(i.customId.split(':')[1]), elapsed: Date.now() - startedAt });
-		return i.reply({ content: 'Locked in. The answer is revealed when time is up.', flags: MessageFlags.Ephemeral });
+		const rate = trivia.rateStatus(interaction.guildId, i.user.id);
+		const note = rate.remaining > 0 ? '' : ` You've hit the trivia limit, so this one won't pay. Try again in ${waitText(rate.resetMs)}.`;
+		return i.reply({ content: `Locked in. The answer is revealed when time is up.${note}`, flags: MessageFlags.Ephemeral });
 	});
 
 	collector.on('end', async () => {
 		const winners = [];
+		const capped = [];
 		for (const [userId, a] of answers) {
 			const correct = a.index === q.correctIndex;
-			const points = correct ? scoreFor(asked.question.difficulty, a.elapsed, TRIVIA_TIMEOUT_MS) : 0;
+			const limited = correct && trivia.rateStatus(interaction.guildId, userId).remaining === 0;
+			const points = correct && !limited ? scoreFor(asked.question.difficulty, a.elapsed, TRIVIA_TIMEOUT_MS) : 0;
 			trivia.record(asked.askedId, userId, correct, points);
-			if (correct) {
+			if (limited) capped.push(userId);
+			if (points > 0) {
 				economy.adjust(interaction.guildId, userId, points, 'trivia');
 				winners.push({ userId, points });
 			}
 		}
 		winners.sort((a, b) => b.points - a.points);
 
+		const fields = [{
+			name: winners.length ? 'Correct' : (capped.length ? 'No payouts' : 'Nobody got it'),
+			value: winners.length
+				? winners.map((w, i) => `${medal(i)} ${mention(w.userId)} +${money(w.points)}`).join('\n')
+				: (capped.length ? 'Nobody earned anything this round.' : `${answers.size} answered, none correct.`),
+		}];
+		if (capped.length) fields.push({ name: 'Trivia limit reached', value: `${capped.map(mention).join(', ')} got it right but earn nothing until their limit resets.` });
+
 		const result = new EmbedBuilder(embed.toJSON())
 			.setDescription(`**${q.text}**\n\n${q.choices.map((c, i) => (i === q.correctIndex ? `✅ **${LETTERS[i]}. ${c}**` : `${LETTERS[i]}. ${c}`)).join('\n')}`)
-			.addFields({
-				name: winners.length ? 'Correct' : 'Nobody got it',
-				value: winners.length
-					? winners.map((w, i) => `${medal(i)} ${mention(w.userId)} +${money(w.points)}`).join('\n')
-					: `${answers.size} answered, none correct.`,
-			});
+			.addFields(fields);
 		await message.edit({ embeds: [result], components: [buttons(q.choices, true, q.correctIndex)], allowedMentions: { parse: [] } });
 	});
 }
