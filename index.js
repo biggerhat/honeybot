@@ -15,6 +15,7 @@ const { createSettings } = require('./lib/settings');
 const { createSeasons } = require('./lib/seasons');
 const { createStats } = require('./lib/stats');
 const { createAlerts } = require('./lib/alerts');
+const emoji = require('./lib/emoji');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 
@@ -62,8 +63,15 @@ process.on('unhandledRejection', (err) => {
 });
 
 let schedulerTimer;
-client.once(Events.ClientReady, (c) => {
+client.once(Events.ClientReady, async (c) => {
 	console.log(`Logged in as ${c.user.tag} (${commands.size} commands)`);
+	try {
+		const loaded = emoji.load((await c.application.emojis.fetch()).values());
+		console.log(`Loaded ${loaded} custom emoji`);
+	}
+	catch (err) {
+		console.error('Could not load custom emoji (using defaults):', err.message);
+	}
 	if (refunded.length > 0) ctx.alerts.notice('startup', `Refunded ${refunded.length} unfinished game stake(s) after a restart.`);
 	schedulerTimer = startScheduler(client, ctx);
 });
