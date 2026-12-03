@@ -197,3 +197,8 @@ test('bulk orders reject bad quantities, cosmetics in bulk, and orders the playe
 	assert.throws(() => shop.buy('g', 'u', 'shield', 5), InsufficientFunds);
 	assert.equal(shop.stock('g', 'u').shield ?? 0, 0);
 });
+
+test('a Jackpot ticket spin is big enough to win the jackpot', () => {
+	const { TICKET_BET, JACKPOT_MIN_BET } = require('../lib/constants');
+	assert.ok(TICKET_BET >= JACKPOT_MIN_BET);
+});
