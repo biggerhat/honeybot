@@ -89,3 +89,16 @@ test('custom emoji replace the unicode fallbacks once loaded, and only hb_ names
 	emoji.load([]);
 	assert.equal(emoji.get('rams'), '🐏');
 });
+
+test('jokers use their own custom emoji, with the slots symbol aliased to the Red Joker', () => {
+	const emoji = require('../lib/emoji');
+	assert.equal(emoji.get('joker'), '🃏');
+	assert.equal(formatCard({ joker: 'black' }), '🃏 Black Joker');
+
+	emoji.load([{ id: '1', name: 'hb_redjoker' }, { id: '2', name: 'hb_blackjoker' }]);
+	assert.equal(emoji.get('joker'), '<:hb_redjoker:1>');
+	assert.equal(formatCard({ joker: 'red' }), '<:hb_redjoker:1> Red Joker');
+	assert.equal(formatCard({ joker: 'black' }), '<:hb_blackjoker:2> Black Joker');
+
+	emoji.load([]);
+});

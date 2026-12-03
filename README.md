@@ -85,11 +85,15 @@ Stop any other copy of the bot (your dev machine) before starting the server one
 
 ## Custom emoji
 
-Suits and the Soulstone can use custom emoji (colored badges that read on light and dark themes). They are optional: without them the bot uses plain unicode emoji.
+Suits, the Soulstone and the Red and Black Jokers can use custom emoji (colored badges that read on light and dark themes). They are optional: without them the bot uses plain unicode emoji.
 
-1. `npm run emoji:build` makes the badges in `assets/emoji/` from the Malifaux symbol PNGs (default source `../biggerhat-v3/public/images/Symbols`, or pass a path). It also writes `preview-light.png` and `preview-dark.png` to check them. The art isn't committed (`assets/emoji/` is gitignored).
+1. `npm run emoji:build` makes the badges in `assets/emoji/` from the Malifaux symbol PNGs (default source `../biggerhat-v3/public/images/Symbols`, or pass a path). The joker badges use art from `assets/game-icons/`; `JOKER_ICON=hat` switches them from the joker card to the jester hat, and both designs are always written to `assets/emoji/options/` with preview sheets. It also writes `preview-light.png` and `preview-dark.png` to check the set. The art isn't committed (`assets/emoji/` is gitignored).
 2. `npm run emoji:upload` uploads them to the bot as application emoji (shared by every server; existing names are skipped).
 3. Restart the bot. It loads every `hb_*` emoji at startup (`Loaded N custom emoji` in the log); the server needs no files, only the same bot application.
+
+### Credits
+
+The joker badges use the `card-joker` icon (and the alternative `jester-hat`) by Delapouite from [game-icons.net](https://game-icons.net), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Development
 
