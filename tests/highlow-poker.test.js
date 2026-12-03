@@ -4,7 +4,7 @@ const { buildDeck, FateDeck, shuffle } = require('../lib/deck');
 const { HL_EDGE, HL_MAX_MULTIPLIER } = require('../lib/constants');
 const { startCard, resolveGuess, guessOdds } = require('../lib/highlow');
 const {
-	HANDS, PAYTABLE, classify, evaluate, payout, suggestHold, drawHand,
+	HANDS, PAYTABLE, classify, evaluate, payout, suggestHold, drawHand, compareHands, versusLabel,
 } = require('../lib/poker');
 
 const red = { joker: 'red' };
@@ -144,4 +144,29 @@ test('poker: the House keeps an edge, even holding the cards the game itself sug
 	const rtp = returned / hands;
 	assert.ok(rtp < 0.97, `return was ${rtp}`);
 	assert.ok(rtp > 0.85, `return was ${rtp}`);
+});
+
+test('poker head to head: higher categories win, then the tiebreakers, and identical hands tie', () => {
+	const pairOf = (r, ...rest) => [c(r), c(r, 'Crows'), ...rest];
+	const lowPair = pairOf(3, c(9), c(2), c(13, 'Tomes'));
+	const highCard = [c(1), c(4, 'Crows'), c(9, 'Masks'), c(2, 'Tomes'), c(13)];
+	assert.ok(compareHands(lowPair, highCard) > 0, 'any pair beats a high card');
+	assert.ok(compareHands(highCard, lowPair) < 0);
+
+	assert.ok(compareHands(pairOf(9, c(4), c(2), c(1, 'Tomes')), pairOf(8, c(13), c(12), c(11, 'Tomes'))) > 0, 'higher pair wins');
+	assert.ok(compareHands(pairOf(9, c(4), c(2), c(13, 'Tomes')), [c(9, 'Masks'), c(9, 'Tomes'), c(4, 'Crows'), c(2, 'Masks'), c(12, 'Tomes')]) > 0, 'kicker decides');
+	assert.equal(compareHands(pairOf(9, c(4), c(2), c(13, 'Tomes')), [c(9, 'Masks'), c(9, 'Tomes'), c(4, 'Crows'), c(2, 'Masks'), c(13, 'Masks')]), 0);
+
+	const trips = [c(5), c(5, 'Crows'), c(5, 'Masks'), c(2), c(9, 'Tomes')];
+	const twoPair = [c(13), c(13, 'Crows'), c(12), c(12, 'Crows'), c(11, 'Tomes')];
+	assert.ok(compareHands(trips, twoPair) > 0);
+	assert.ok(compareHands([c(3), c(4), c(5), c(6), c(7)], [c(2), c(2, 'Crows'), c(2, 'Masks'), c(9), c(9, 'Tomes')]) > 0, 'straight flush beats a full house');
+	assert.ok(compareHands([c(4), c(5, 'Crows'), c(6), c(7), c(8)], [c(3), c(4, 'Crows'), c(5), c(6), c(7)]) > 0, 'higher straight wins');
+
+	assert.ok(compareHands([red, c(4), c(5), c(9), c(2, 'Crows')], [c(8), c(8, 'Crows'), c(3), c(2), c(1, 'Tomes')]) > 0, 'a wild pair of 9s beats a pair of 8s');
+	assert.ok(compareHands([black, c(10), c(11), c(12), c(13)], [c(1), c(1, 'Crows'), c(3), c(5), c(9, 'Tomes')]) < 0);
+	assert.equal(compareHands(highCard, [...highCard].reverse()), 0);
+
+	assert.equal(versusLabel(lowPair), 'Pair');
+	assert.equal(versusLabel(highCard), 'High card');
 });
