@@ -5,7 +5,7 @@ const {
 const { spin, evaluate, payout, PAYTABLE } = require('../lib/slots');
 const { takeStake, takeTicket } = require('../lib/casino');
 const emoji = require('../lib/emoji');
-const { money } = require('../lib/ui');
+const { money, accent } = require('../lib/ui');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const strip = (cells) => `🎰  ${cells.join('  ┃  ')}  🎰`;
@@ -36,11 +36,11 @@ module.exports = {
 			const faces = reels.map((r) => worn.reels?.symbols[r.id] ?? (emoji.get(r.id) || r.emoji));
 			const result = evaluate(reels);
 
-			await interaction.reply({ embeds: [new EmbedBuilder().setColor(COLORS.gold).setTitle('Honeypot slots').setDescription(strip(['❔', '❔', '❔']))] });
+			await interaction.reply({ embeds: [new EmbedBuilder().setColor(accent(worn, COLORS.gold)).setTitle('Honeypot slots').setDescription(strip(['❔', '❔', '❔']))] });
 			for (let i = 1; i <= 3; i++) {
 				await sleep(SLOT_REEL_DELAY_MS);
 				await interaction.editReply({
-					embeds: [new EmbedBuilder().setColor(COLORS.gold).setTitle('Honeypot slots').setDescription(strip([...faces.slice(0, i), ...Array(3 - i).fill('❔')]))],
+					embeds: [new EmbedBuilder().setColor(accent(worn, COLORS.gold)).setTitle('Honeypot slots').setDescription(strip([...faces.slice(0, i), ...Array(3 - i).fill('❔')]))],
 				});
 			}
 
@@ -72,8 +72,10 @@ module.exports = {
 			if (winLine && won >= bet * PAYTABLE.suitTriple) headline += `\n> "${winLine}"`;
 
 			const net = won - (free ? 0 : bet);
+			const bigWin = result.kind === 'jackpot' || won >= bet * PAYTABLE.suitTriple;
 			const embed = new EmbedBuilder()
-				.setColor(color)
+				.setColor(accent(worn, color))
+				.setAuthor(bigWin && worn.title ? { name: `${worn.title.emoji} ${worn.title.name}` } : null)
 				.setTitle('Honeypot slots')
 				.setDescription(`${strip(faces)}\n\n${free ? '🎟️ Ticket spin\n' : ''}${headline}`)
 				.addFields(

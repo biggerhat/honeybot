@@ -6,12 +6,12 @@ const { FateDeck, formatCard, bestOf } = require('../lib/deck');
 const { resolveFlip, flipPayout, cheatCost } = require('../lib/games');
 const { InsufficientFunds } = require('../lib/economy');
 const { takeStake } = require('../lib/casino');
-const { money } = require('../lib/ui');
+const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
-	win: { color: COLORS.win, title: 'Fate smiles on you' },
-	lose: { color: COLORS.lose, title: 'The House wins' },
-	push: { color: COLORS.push, title: 'A push: stake returned' },
+	win: { color: COLORS.win, icon: '✅', title: 'Fate smiles on you' },
+	lose: { color: COLORS.lose, icon: '❌', title: 'The House wins' },
+	push: { color: COLORS.push, icon: '➖', title: 'A push: stake returned' },
 };
 
 function buttons(cost, disabled = false) {
@@ -34,6 +34,7 @@ module.exports = {
 
 		const stake = await takeStake(interaction, ctx, bet, 'flip:bet');
 		if (!stake) return;
+		const worn = ctx.shop.worn(guildId, user.id);
 
 		const deck = new FateDeck();
 		const cards = [deck.draw()];
@@ -42,7 +43,7 @@ module.exports = {
 		let settled = false;
 
 		const board = (extra = '') => new EmbedBuilder()
-			.setColor(COLORS.gold)
+			.setColor(accent(worn, COLORS.gold))
 			.setTitle('Cheat Fate')
 			.setDescription(`${user} bets ${money(bet)}\n\n**Your flip:** ${cards.map(formatCard).join('  →  ')}\n**The House:** ${formatCard(house)}${extra}`);
 
@@ -55,9 +56,10 @@ module.exports = {
 				stake.settle(payout, `flip:${outcome}`);
 				const balance = economy.balance(guildId, user.id);
 				const change = payout - bet - (cards.length > 1 ? cost : 0);
+				const look = outcomeLook(worn, OUTCOME[outcome]);
 				const embed = board(note)
-					.setColor(OUTCOME[outcome].color)
-					.setTitle(OUTCOME[outcome].title)
+					.setColor(look.color)
+					.setTitle(look.title)
 					.addFields({ name: 'Result', value: `${change >= 0 ? '+' : ''}${change.toLocaleString('en-US')} → ${money(balance)}` });
 				await message.edit({ embeds: [embed], components: [buttons(cost, true)] });
 			}

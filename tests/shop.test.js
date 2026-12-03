@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { open } = require('../lib/db');
 const { createEconomy, InsufficientFunds } = require('../lib/economy');
-const { createShop, ShopError } = require('../lib/shop');
+const { createShop, ShopError, CATALOG } = require('../lib/shop');
 const inventory = require('../lib/inventory');
 const { createProfiles } = require('../lib/profile');
 const { JACKPOT_SEED, SHOP_MAX_STOCK, START_BALANCE, WIN_LINE_MAX } = require('../lib/constants');
@@ -148,6 +148,26 @@ test('an admin can clear a player\'s profile text', () => {
 	assert.equal(profiles.clear('g', 'u'), true);
 	assert.deepEqual(profiles.get('g', 'u'), { blurb: null, win_line: null });
 	assert.equal(profiles.clear('g', 'nobody'), false);
+});
+
+test('a worn color tints the card and an icon carries the outcome; without one the win/lose color stays', () => {
+	const { accent, outcomeLook } = require('../lib/ui');
+	const win = { color: 0x2ecc71, icon: '✅', title: 'You win' };
+	assert.deepEqual(outcomeLook({}, win), { color: 0x2ecc71, title: 'You win' });
+	const worn = { color: { color: 0x5ef2d6 } };
+	assert.deepEqual(outcomeLook(worn, win), { color: 0x5ef2d6, title: '✅ You win' });
+	assert.equal(accent(worn, 1), 0x5ef2d6);
+	assert.equal(accent({}, 1), 1);
+});
+
+test('rare colors are in the shop, cost more than the basic ones and have unique ids and colors', () => {
+	const colors = CATALOG.filter((i) => i.kind === 'color');
+	assert.ok(colors.some((c) => c.id === 'color-brilliance'));
+	assert.equal(new Set(colors.map((c) => c.color)).size, colors.length);
+	const basic = Math.max(...colors.filter((c) => /crimson|ocean|emerald|violet/.test(c.id)).map((c) => c.price));
+	for (const id of ['color-gold', 'color-brilliance', 'color-black-joker', 'color-red-joker']) {
+		assert.ok(CATALOG.find((i) => i.id === id).price > basic, id);
+	}
 });
 
 test('consumables can be bought in bulk, charged once, and respect the stock limit', () => {
