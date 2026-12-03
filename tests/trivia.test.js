@@ -354,3 +354,20 @@ test('community questions get a guaranteed share of random picks even next to a 
 	assert.ok(share > 0.4 && share < 0.6, `community share was ${share}`);
 	assert.equal(trivia.ask('g', 'characters').question.source, 'biggerhat');
 });
+
+test('keep takes a stable percentage of the generated questions and the rest retire on sync', () => {
+	const { trivia } = setup();
+	const factions = ['Guild', 'Arcanists', 'Neverborn', 'Outcasts'];
+	const cast = Array.from({ length: 200 }, (_, i) => character(`Model ${i}`, factions[i % 4], { slug: `m${i}` }));
+
+	const all = buildQuestions(cast, [], { skip: [] });
+	const tenth = buildQuestions(cast, [], { skip: [], keep: 10 });
+	assert.deepEqual(tenth, buildQuestions(cast, [], { skip: [], keep: 10 }));
+	assert.ok(tenth.length > all.length * 0.05 && tenth.length < all.length * 0.15, `${tenth.length} of ${all.length}`);
+	assert.ok(tenth.every((q) => all.some((a) => a.text === q.text)));
+	assert.deepEqual(buildQuestions(cast, [], { skip: [], keep: 100 }), all);
+	assert.equal(buildQuestions(cast, [], { skip: [], keep: 0 }).length, 0);
+
+	trivia.sync(SOURCE, all);
+	assert.equal(trivia.sync(SOURCE, tenth).retired, all.length - tenth.length);
+});
