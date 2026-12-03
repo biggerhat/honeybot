@@ -2,7 +2,7 @@
 // Malifaux symbol PNGs. The art belongs to its owners, so output goes to assets/emoji/ (gitignored), not git.
 // The joker badges use game-icons.net art by Delapouite (CC BY 3.0, see README), kept in assets/game-icons/.
 // Usage: npm run emoji:build -- [path/to/Symbols]   (default: ../biggerhat-v3/public/images/Symbols)
-// JOKER_ICON=card|hat picks which joker art becomes hb_redjoker / hb_blackjoker (default hat); both are
+// JOKER_ICON=card|hat picks which joker art becomes hb_redjoker / hb_blackjoker (default card); both are
 // always written to assets/emoji/options/ with a preview sheet, which `emoji:upload` ignores.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -70,7 +70,7 @@ const sheetOf = (images, bg) => {
 		console.log(`${b.name}.png (${png.length} bytes)`);
 	}
 
-	const chosen = process.env.JOKER_ICON || 'hat';
+	const chosen = process.env.JOKER_ICON || 'card';
 	if (!JOKER_ICONS[chosen]) throw new Error(`JOKER_ICON must be one of: ${Object.keys(JOKER_ICONS).join(', ')}`);
 	fs.mkdirSync(path.join(out, 'options'), { recursive: true });
 	const options = [];
