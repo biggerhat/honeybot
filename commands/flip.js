@@ -7,7 +7,7 @@ const {
 	flipPayout, cheatCost, dealOutcome, resolveHand, canRisk, resolveRisk, riskOffer,
 } = require('../lib/games');
 const { InsufficientFunds } = require('../lib/economy');
-const { takeStake } = require('../lib/casino');
+const { takeStake, resolveBet } = require('../lib/casino');
 const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
@@ -32,12 +32,13 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('flip')
 		.setDescription('Beat the House\'s card. Cheat Fate for a second card, or risk your lead for a bigger payout')
-		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
+		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager (default: your favorite bet)').setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
-		const bet = interaction.options.getInteger('bet', true);
+		const bet = await resolveBet(interaction, ctx);
+		if (bet === null) return;
 
 		const stake = await takeStake(interaction, ctx, bet, 'flip:bet');
 		if (!stake) return;

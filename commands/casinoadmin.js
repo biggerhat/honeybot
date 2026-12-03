@@ -7,7 +7,7 @@ module.exports = {
 		.setName('casinoadmin')
 		.setDescription('Casino moderation (Manage Server)')
 		.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-		.addSubcommand((s) => s.setName('channel').setDescription('Only allow games (slots, blackjack, flip, duel) in one channel')
+		.addSubcommand((s) => s.setName('channel').setDescription('Only allow games (slots, blackjack, flip, duel, highlow, poker) in one channel')
 			.addChannelOption((o) => o.setName('channel').setDescription('The casino channel').addChannelTypes(ChannelType.GuildText).setRequired(true)))
 		.addSubcommand((s) => s.setName('anywhere').setDescription('Allow games in every channel again'))
 		.addSubcommand((s) => s.setName('clear-profile').setDescription('Remove someone\'s blurb and victory line')

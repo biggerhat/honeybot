@@ -2,7 +2,9 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { COLORS } = require('../lib/constants');
 const { money } = require('../lib/ui');
 
-const NAMES = { slots: 'Slots', blackjack: 'Blackjack', flip: 'Cheat Fate', duel: 'Duels' };
+const NAMES = {
+	slots: 'Slots', blackjack: 'Blackjack', flip: 'Cheat Fate', duel: 'Duels', highlow: 'High-Low', poker: 'Poker',
+};
 const signed = (n) => `${n >= 0 ? '+' : '-'}${money(Math.abs(n))}`;
 
 module.exports = {

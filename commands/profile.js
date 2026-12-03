@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
-const { BLURB_MAX, WIN_LINE_MAX, COLORS } = require('../lib/constants');
+const {
+	BLURB_MAX, WIN_LINE_MAX, COLORS, MIN_BET, MAX_BET,
+} = require('../lib/constants');
 const { label } = require('../lib/shop');
 const { money, accent } = require('../lib/ui');
 
@@ -13,6 +15,8 @@ module.exports = {
 			.addUserOption((o) => o.setName('user').setDescription('Someone else')))
 		.addSubcommand((s) => s.setName('blurb').setDescription('A short line shown on your /balance (leave empty to clear)')
 			.addStringOption((o) => o.setName('text').setDescription('Up to 100 characters').setMaxLength(BLURB_MAX)))
+		.addSubcommand((s) => s.setName('bet').setDescription('Save a favorite bet, used when you leave the bet out of a solo game (leave empty to clear)')
+			.addIntegerOption((o) => o.setName('amount').setDescription('Soulstones').setMinValue(MIN_BET).setMaxValue(MAX_BET)))
 		.addSubcommand((s) => s.setName('winline').setDescription('The line shouted when you win big (needs the Victory line unlock)')
 			.addStringOption((o) => o.setName('text').setDescription('Up to 80 characters; empty to clear').setMaxLength(WIN_LINE_MAX))),
 
@@ -41,6 +45,11 @@ module.exports = {
 				);
 			if (winLine) embed.addFields({ name: 'Victory line', value: `"${winLine}"` });
 			return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
+		}
+
+		if (interaction.options.getSubcommand() === 'bet') {
+			const value = profiles.setFavoriteBet(guildId, user.id, interaction.options.getInteger('amount'));
+			return interaction.reply(ephemeral(value ? `Favorite bet saved: ${value}. Leave the bet out of /slots, /blackjack, /flip, /highlow or /poker to use it.` : 'Favorite bet cleared.'));
 		}
 
 		if (interaction.options.getSubcommand() === 'blurb') {
