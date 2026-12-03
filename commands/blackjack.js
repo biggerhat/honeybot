@@ -5,7 +5,7 @@ const { COLORS, MIN_BET, MAX_BET, GAME_TIMEOUT_MS } = require('../lib/constants'
 const { FateDeck, formatCard } = require('../lib/deck');
 const { handValue, dealerPlay, settle, payout } = require('../lib/blackjack');
 const { InsufficientFunds } = require('../lib/economy');
-const { takeStake } = require('../lib/casino');
+const { takeStake, resolveBet } = require('../lib/casino');
 const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
@@ -31,14 +31,15 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('blackjack')
 		.setDescription('Blackjack on the Fate deck: Red Joker is a wild 1 (1 or 11), Black Joker busts you')
-		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
+		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager (default: your favorite bet)').setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
 		const worn = ctx.shop.worn(guildId, user.id);
 		const cardBack = worn.cardback?.glyph ?? '🂠';
-		const baseBet = interaction.options.getInteger('bet', true);
+		const baseBet = await resolveBet(interaction, ctx);
+		if (baseBet === null) return;
 
 		const stake = await takeStake(interaction, ctx, baseBet, 'blackjack:bet');
 		if (!stake) return;

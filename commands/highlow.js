@@ -6,7 +6,7 @@ const {
 } = require('../lib/constants');
 const { FateDeck, formatCard } = require('../lib/deck');
 const { startCard, resolveGuess, guessOdds } = require('../lib/highlow');
-const { takeStake } = require('../lib/casino');
+const { takeStake, resolveBet } = require('../lib/casino');
 const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
@@ -22,12 +22,13 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('highlow')
 		.setDescription('High-Low ladder: call higher or lower, climb the ladder, cash out before you miss')
-		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET)),
+		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager (default: your favorite bet)').setMinValue(MIN_BET).setMaxValue(MAX_BET)),
 
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
-		const bet = interaction.options.getInteger('bet', true);
+		const bet = await resolveBet(interaction, ctx);
+		if (bet === null) return;
 
 		const stake = await takeStake(interaction, ctx, bet, 'highlow:bet');
 		if (!stake) return;

@@ -159,3 +159,14 @@ test('poker head to head: refuses a busy player, a broke opponent, itself and bo
 	await poker.execute(self.interaction, self.ctx);
 	assert.match(r3[0].content, /another player/);
 });
+
+test('poker head to head: a bet is required against another player, even with a favorite bet saved', async () => {
+	const t = setup(100);
+	t.interaction.options.getInteger = () => null;
+	const replies = [];
+	t.interaction.reply = async (p) => replies.push(p);
+	await poker.execute(t.interaction, { ...t.ctx, profiles: { favoriteBet: () => 30 } });
+	assert.match(replies[0].content, /Choose a bet/);
+	assert.equal(t.economy.balance('g', 'alice'), START_BALANCE);
+	assert.equal(t.busy.size, 0);
+});

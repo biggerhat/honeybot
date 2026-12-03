@@ -10,7 +10,7 @@ const {
 } = require('../lib/poker');
 const { duelPayout } = require('../lib/games');
 const { InsufficientFunds } = require('../lib/economy');
-const { takeStake } = require('../lib/casino');
+const { takeStake, resolveBet } = require('../lib/casino');
 const { money, accent, outcomeLook } = require('../lib/ui');
 
 const OUTCOME = {
@@ -24,7 +24,8 @@ const table = HANDS.filter((h) => PAYTABLE[h] > 0).reverse().map((h) => `${LABEL
 async function solo(interaction, ctx) {
 	const { economy } = ctx;
 	const { guildId, user } = interaction;
-	const bet = interaction.options.getInteger('bet', true);
+	const bet = await resolveBet(interaction, ctx);
+	if (bet === null) return;
 
 	const stake = await takeStake(interaction, ctx, bet, 'poker:bet');
 	if (!stake) return;
@@ -122,7 +123,10 @@ async function versus(interaction, ctx) {
 	} = ctx;
 	const { guildId, user } = interaction;
 	const opponent = interaction.options.getUser('opponent', true);
-	const bet = interaction.options.getInteger('bet', true);
+	const bet = interaction.options.getInteger('bet');
+	if (bet === null) {
+		return interaction.reply({ content: 'Choose a bet to play against another player.', flags: MessageFlags.Ephemeral });
+	}
 
 	if (opponent.bot || opponent.id === user.id) {
 		return interaction.reply({ content: 'Pick another player to play poker against.', flags: MessageFlags.Ephemeral });
@@ -328,7 +332,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('poker')
 		.setDescription('Fate poker: five-card draw against the House, or head to head against another player')
-		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setRequired(true).setMinValue(MIN_BET).setMaxValue(MAX_BET))
+		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager (default: your favorite bet; needed against another player)').setMinValue(MIN_BET).setMaxValue(MAX_BET))
 		.addUserOption((o) => o.setName('opponent').setDescription('Play head to head against another player instead of the House')),
 
 	async execute(interaction, ctx) {

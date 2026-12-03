@@ -146,7 +146,7 @@ test('an admin can clear a player\'s profile text', () => {
 	profiles.setBlurb('g', 'u', 'hello');
 	profiles.setWinLine('g', 'u', 'bye');
 	assert.equal(profiles.clear('g', 'u'), true);
-	assert.deepEqual(profiles.get('g', 'u'), { blurb: null, win_line: null });
+	assert.deepEqual(profiles.get('g', 'u'), { blurb: null, win_line: null, favorite_bet: null });
 	assert.equal(profiles.clear('g', 'nobody'), false);
 });
 
@@ -213,4 +213,42 @@ test('a retired item is hidden from the shop and cannot be bought, but holders c
 	inventory.add(db, 'g', 'u', 'ticket', 2);
 	assert.equal(shop.stock('g', 'u').ticket, 2);
 	assert.equal(inventory.consume(db, 'g', 'u', 'ticket'), true);
+});
+
+test('a favorite bet is saved within the game limits, survives a profile clear and can be removed', () => {
+	const { db } = setup();
+	const { MIN_BET, MAX_BET } = require('../lib/constants');
+	const profiles = createProfiles(db);
+	assert.equal(profiles.favoriteBet('g', 'u'), null);
+	assert.equal(profiles.setFavoriteBet('g', 'u', 30), 30);
+	assert.equal(profiles.favoriteBet('g', 'u'), 30);
+	assert.equal(profiles.favoriteBet('g', 'other'), null);
+	assert.equal(profiles.favoriteBet('other', 'u'), null);
+
+	profiles.clear('g', 'u');
+	assert.equal(profiles.favoriteBet('g', 'u'), 30);
+
+	assert.equal(profiles.setFavoriteBet('g', 'u', MAX_BET + 1), null);
+	assert.equal(profiles.favoriteBet('g', 'u'), null);
+	assert.equal(profiles.setFavoriteBet('g', 'u', MIN_BET), MIN_BET);
+	assert.equal(profiles.setFavoriteBet('g', 'u', 2.5), null);
+	assert.equal(profiles.setFavoriteBet('g', 'u', null), null);
+});
+
+test('solo games use the bet given, else the favorite, else ask for one', async () => {
+	const { resolveBet } = require('../lib/casino');
+	const { db } = setup();
+	const profiles = createProfiles(db);
+	const replies = [];
+	const ask = (given) => ({
+		guildId: 'g', user: { id: 'u' }, options: { getInteger: () => given }, reply: async (p) => replies.push(p),
+	});
+
+	assert.equal(await resolveBet(ask(50), { profiles }), 50);
+	assert.equal(await resolveBet(ask(null), { profiles }), null);
+	assert.match(replies[0].content, /\/profile bet/);
+
+	profiles.setFavoriteBet('g', 'u', 30);
+	assert.equal(await resolveBet(ask(null), { profiles }), 30);
+	assert.equal(await resolveBet(ask(75), { profiles }), 75);
 });

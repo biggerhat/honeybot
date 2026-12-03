@@ -1,9 +1,9 @@
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const {
 	COLORS, MIN_BET, MAX_BET, TICKET_BET, JACKPOT_SLOT_RATE, JACKPOT_MIN_BET, SLOT_REEL_DELAY_MS,
 } = require('../lib/constants');
 const { spin, evaluate, payout, PAYTABLE } = require('../lib/slots');
-const { takeStake, takeTicket } = require('../lib/casino');
+const { takeStake, takeTicket, resolveBet } = require('../lib/casino');
 const emoji = require('../lib/emoji');
 const { money, accent } = require('../lib/ui');
 
@@ -14,17 +14,15 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('slots')
 		.setDescription('Spin the Honeypot slots: match Fate symbols, hunt the Red Joker jackpot')
-		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager').setMinValue(MIN_BET).setMaxValue(MAX_BET))
+		.addIntegerOption((o) => o.setName('bet').setDescription('Soulstones to wager (default: your favorite bet)').setMinValue(MIN_BET).setMaxValue(MAX_BET))
 		.addBooleanOption((o) => o.setName('ticket').setDescription(`Spend a Jackpot ticket for a free ${TICKET_BET}-Soulstone spin that can win the jackpot`)),
 
 	async execute(interaction, ctx) {
 		const { economy } = ctx;
 		const { guildId, user } = interaction;
 		const free = interaction.options.getBoolean('ticket') ?? false;
-		const bet = free ? TICKET_BET : interaction.options.getInteger('bet');
-		if (bet === null) {
-			return interaction.reply({ content: 'Choose a bet, or set `ticket` to spend a Jackpot ticket.', flags: MessageFlags.Ephemeral });
-		}
+		const bet = free ? TICKET_BET : await resolveBet(interaction, ctx);
+		if (bet === null) return;
 
 		const stake = free ? await takeTicket(interaction, ctx) : await takeStake(interaction, ctx, bet, 'slots:bet');
 		if (!stake) return;
