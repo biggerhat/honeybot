@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { open } = require('../lib/db');
 const { createTrivia, scoreFor, present } = require('../lib/trivia');
+const { TRIVIA_POINTS_PER_DIFFICULTY, TRIVIA_SPEED_BONUS } = require('../lib/constants');
 
 const questions = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'questions.json'), 'utf8'));
 
@@ -70,9 +71,9 @@ test('only the first answer per person counts; stats and leaderboard follow', ()
 });
 
 test('scoring rewards difficulty and speed', () => {
-	assert.equal(scoreFor(1, 0, 30000), 15);
-	assert.equal(scoreFor(1, 30000, 30000), 10);
-	assert.equal(scoreFor(3, 15000, 30000), 33);
+	assert.equal(scoreFor(1, 0, 30000), TRIVIA_POINTS_PER_DIFFICULTY + TRIVIA_SPEED_BONUS);
+	assert.equal(scoreFor(1, 30000, 30000), TRIVIA_POINTS_PER_DIFFICULTY);
+	assert.equal(scoreFor(3, 15000, 30000), 3 * TRIVIA_POINTS_PER_DIFFICULTY + Math.round(TRIVIA_SPEED_BONUS / 2));
 	assert.ok(scoreFor(2, 5000, 30000) > scoreFor(2, 25000, 30000));
 });
 
@@ -160,4 +161,90 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 	assert.ok(qs.some((q) => q.text === 'What type of upgrade is Up 2?'));
 	assert.deepEqual(qs, buildQuestions(cast, upgrades));
 	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
+});
+
+test('rateStatus counts paid answers in a rolling window and reports when it resets', () => {
+	let clock = new Date('2026-01-01T00:00:00Z');
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => clock);
+	trivia.seed(questions);
+	const limit = { limit: 2, windowMs: 60_000 };
+
+	assert.deepEqual(trivia.rateStatus('g', 'u', limit), { used: 0, remaining: 2, resetMs: 0 });
+
+	for (let i = 0; i < 2; i++) {
+		trivia.record(trivia.ask('g').askedId, 'u', true, 10);
+		clock = new Date(clock.getTime() + 10_000);
+	}
+	trivia.record(trivia.ask('g').askedId, 'u', false, 0);
+	trivia.record(trivia.ask('g').askedId, 'other', true, 10);
+	trivia.record(trivia.ask('h').askedId, 'u', true, 10);
+
+	assert.deepEqual(trivia.rateStatus('g', 'u', limit), { used: 2, remaining: 0, resetMs: 40_000 });
+
+	clock = new Date(clock.getTime() + 45_000);
+	assert.deepEqual(trivia.rateStatus('g', 'u', limit), { used: 1, remaining: 1, resetMs: 0 });
+});
+
+test('answers recorded with zero points do not count toward the limit', () => {
+	const { trivia } = setup();
+	for (let i = 0; i < 5; i++) trivia.record(trivia.ask('g').askedId, 'u', true, 0);
+	assert.equal(trivia.rateStatus('g', 'u').used, 0);
+});
+
+test('a tiny category is not asked as often as a huge one, so its question does not keep repeating', () => {
+	let seed = 12345;
+	const rng = (n) => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return Math.floor((seed / 2147483648) * n);
+	};
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => new Date(), rng);
+	const make = (category, i) => ({ text: `${category} ${i}`, choices: ['a', 'b'], answer_index: 0, category });
+	trivia.seed([make('tiny', 0), ...Array.from({ length: 400 }, (_, i) => make('huge', i))]);
+
+	const picks = Array.from({ length: 2000 }, () => trivia.ask('g').question.category);
+	const tinyShare = picks.filter((c) => c === 'tiny').length / picks.length;
+	assert.ok(tinyShare > 0.01 && tinyShare < 0.1, `tiny share was ${tinyShare}`);
+});
+
+function cooldownSetup() {
+	let clock = new Date('2026-01-01T00:00:00Z');
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => clock);
+	trivia.seed([
+		{ text: 'only', choices: ['a', 'b'], answer_index: 0, category: 'geography' },
+		{ text: 'one', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+		{ text: 'two', choices: ['a', 'b'], answer_index: 0, category: 'big' },
+	]);
+	return { trivia, advance: (ms) => { clock = new Date(clock.getTime() + ms); } };
+}
+
+test('a question is on a 24 hour cooldown per server once asked', () => {
+	const { trivia, advance } = cooldownSetup();
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+
+	advance(3_600_000);
+	const blocked = trivia.ask('g', 'geography');
+	assert.equal(blocked.cooldown, true);
+	assert.equal(blocked.resetMs, 23 * 3_600_000);
+	assert.equal(trivia.ask('other', 'geography').question.text, 'only');
+
+	advance(23 * 3_600_000);
+	assert.equal(trivia.ask('g', 'geography').question.text, 'only');
+	assert.equal(trivia.ask('g', 'no such category'), null);
+});
+
+test('random picks skip categories that are cooling down, and still find something when everything is', () => {
+	const { trivia } = cooldownSetup();
+	trivia.ask('g', 'geography');
+	trivia.ask('g', 'big');
+	trivia.ask('g', 'big');
+	const picks = Array.from({ length: 5 }, () => trivia.ask('g'));
+	assert.ok(picks.every((p) => p && p.question));
+
+	const fresh = cooldownSetup().trivia;
+	fresh.ask('g', 'geography');
+	const next = Array.from({ length: 30 }, () => fresh.ask('g').question.category);
+	assert.equal(next.slice(0, 2).includes('geography'), false);
 });
