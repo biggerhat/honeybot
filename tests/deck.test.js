@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildDeck, shuffle, cardValue, formatCard, FateDeck, flip, bestOf } = require('../lib/deck');
-const { resolveFlip, flipPayout, cheatCost, duelPayout, resolveDuel } = require('../lib/games');
+const {
+	resolveFlip, flipPayout, cheatCost, duelPayout, resolveDuel, dealOutcome, resolveHand, canRisk, resolveRisk, riskOffer,
+} = require('../lib/games');
 
 const red = { joker: 'red' };
 const black = { joker: 'black' };
@@ -101,4 +103,54 @@ test('jokers use their own custom emoji, with the slots symbol aliased to the Re
 	assert.equal(formatCard({ joker: 'black' }), '<:hb_blackjoker:2> Black Joker');
 
 	emoji.load([]);
+});
+
+test('flip: the Black Joker loses for whoever flips it, with no second chance', () => {
+	assert.equal(dealOutcome(black, card(1)), 'lose');
+	assert.equal(dealOutcome(card(13), black), 'win');
+	assert.equal(dealOutcome(card(5), card(9)), null);
+	assert.equal(dealOutcome(red, card(13)), null);
+
+	assert.equal(resolveHand([card(3), black], card(1)), 'lose');
+	assert.equal(resolveHand([card(3), card(9)], card(5)), 'win');
+	assert.equal(resolveHand([card(5)], card(5, 'Crows')), 'push');
+});
+
+test('flip: Risk it is only for a player who is winning, and a tie on the new card wins', () => {
+	assert.equal(canRisk([card(9)], card(4)), true);
+	assert.equal(canRisk([card(4)], card(4, 'Crows')), false);
+	assert.equal(canRisk([card(3)], card(9)), false);
+	assert.equal(canRisk([card(9), black], card(4)), false);
+
+	assert.equal(resolveRisk(card(7, 'Crows'), card(7)), 'win');
+	assert.equal(resolveRisk(card(8), card(7)), 'win');
+	assert.equal(resolveRisk(card(6), card(7)), 'lose');
+	assert.equal(resolveRisk(red, card(13)), 'win');
+	assert.equal(resolveRisk(black, card(1)), 'lose');
+});
+
+test('flip: the Risk it payout reflects the real odds and is never worth more than standing', () => {
+	const deckWithout = (...gone) => buildDeck().filter((c) => !gone.some((g) => g.joker === c.joker && g.suit === c.suit && g.rank === c.rank));
+
+	assert.equal(riskOffer([card(2), card(3), black], card(13), 100), null);
+
+	const house = card(5);
+	const rest = deckWithout(house, card(9));
+	const offer = riskOffer(rest, house, 100);
+	const winners = rest.filter((c) => resolveRisk(c, house) === 'win').length;
+	assert.equal(offer.chance, winners / rest.length);
+	assert.equal(offer.cost, cheatCost(100));
+	assert.ok(offer.payout > 200);
+
+	for (const h of [card(1), card(4), card(8), card(11), card(12), black]) {
+		for (const bet of [1, 2, 7, 10, 100, 10_000]) {
+			const o = riskOffer(deckWithout(h, card(13, 'Crows')), h, bet);
+			if (!o) continue;
+			assert.ok(o.chance * o.payout - o.cost <= 2 * bet + 1e-9, `${JSON.stringify(h)} bet ${bet}`);
+			assert.ok(o.multiplier <= 10);
+		}
+	}
+	const longShot = riskOffer([card(13), ...Array(40).fill(card(1))], card(12), 100);
+	assert.equal(longShot.multiplier, 10);
+	assert.equal(longShot.payout, 1000);
 });
