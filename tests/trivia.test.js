@@ -293,3 +293,64 @@ test('a question an admin disabled stays disabled across a sync, until they enab
 	trivia.setActive(row.id, true);
 	assert.equal(db.prepare('SELECT active, blocked FROM trivia_questions WHERE id = ?').get(row.id).active, 1);
 });
+
+test('a titled Master is only offered against titled models, so the title does not give it away', () => {
+	const cast = [
+		character('Boss, The Big One', 'Guild', { station: 'master', slug: 'boss' }),
+		character('Plain Guy', 'Guild', { slug: 'a' }),
+		character('Plain Gal', 'Guild', { slug: 'b' }),
+		character('Plain Kid', 'Guild', { slug: 'c' }),
+		character('Henchman, The Hired', 'Guild', { slug: 'd' }),
+		character('Other, The Second', 'Guild', { slug: 'e' }),
+		character('Third, The Last', 'Guild', { slug: 'f' }),
+		character('Fourth, The Odd', 'Neverborn', { slug: 'g' }),
+	];
+	const q = buildQuestions(cast, [], { skip: [] }).find((x) => x.text === 'Which of these is a Master of the Guild faction?');
+	assert.ok(q);
+	assert.equal(q.choices[q.answer_index], 'Boss, The Big One');
+	assert.ok(q.choices.every((c) => c.includes(',')), q.choices.join(' | '));
+
+	const few = cast.filter((c) => !/Other|Third/.test(c.display_name));
+	assert.ok(!buildQuestions(few, [], { skip: [] }).some((x) => x.text.startsWith('Which of these is a Master')));
+});
+
+test('totem questions offer the other versions\' totems and never the same character under another title', () => {
+	const totem = (name, slug) => character(name, 'Guild', { slug, station: 'totem' });
+	const cast = [
+		character('Anya, Rail Magnate', 'Guild', { station: 'master', slug: 'anya-1', totem_slug: 'bull' }),
+		character('Anya, The Resolute', 'Guild', { station: 'master', slug: 'anya-2', totem_slug: 'sovereign' }),
+		character('Hat, One', 'Guild', { station: 'master', slug: 'hat-1', totem_slug: 'chompy' }),
+		character('Hat, Two', 'Guild', { station: 'master', slug: 'hat-2', totem_slug: 'ikiryo' }),
+		character('Extra, One', 'Guild', { station: 'master', slug: 'x1', totem_slug: 'w' }),
+		character('More, Two', 'Guild', { station: 'master', slug: 'x2', totem_slug: 'r' }),
+		totem('The Brass Bull', 'bull'), totem('Sovereign', 'sovereign'),
+		totem('Chompy, Hungry', 'chompy'), totem('Chompy, Fed', 'ikiryo'),
+		totem('Wendigo', 'w'), totem('Wretch', 'r'),
+	];
+	const ask = (name) => buildQuestions(cast, [], { skip: [] }).find((x) => x.text === `Which model is the Totem of ${name}?`);
+
+	const anya = ask('Anya, Rail Magnate');
+	assert.equal(anya.choices[anya.answer_index], 'The Brass Bull');
+	assert.ok(anya.choices.includes('Sovereign'), anya.choices.join(' | '));
+
+	const hat = ask('Hat, One');
+	assert.equal(hat.choices[hat.answer_index], 'Chompy, Hungry');
+	assert.ok(!hat.choices.includes('Chompy, Fed'), hat.choices.join(' | '));
+});
+
+test('community questions get a guaranteed share of random picks even next to a huge generated pool', () => {
+	let seed = 99;
+	const rng = (n) => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return Math.floor((seed / 2147483648) * n);
+	};
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => new Date(), rng, 0);
+	const make = (i, source) => ({ text: `${source} question ${i}`, choices: ['a', 'b'], answer_index: 0, category: source === 'community' ? 'community' : 'characters', source });
+	trivia.seed([...Array.from({ length: 5 }, (_, i) => make(i, 'community')), ...Array.from({ length: 1000 }, (_, i) => make(i, 'biggerhat'))]);
+
+	const picks = Array.from({ length: 1000 }, () => trivia.ask('g').question.source);
+	const share = picks.filter((s) => s === 'community').length / picks.length;
+	assert.ok(share > 0.4 && share < 0.6, `community share was ${share}`);
+	assert.equal(trivia.ask('g', 'characters').question.source, 'biggerhat');
+});

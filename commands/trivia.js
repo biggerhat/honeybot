@@ -91,6 +91,7 @@ async function submit(interaction, { submissions }) {
 			correct: o.getString('answer', true),
 			wrong: ['wrong1', 'wrong2', 'wrong3'].map((n) => o.getString(n)).filter(Boolean),
 			category: o.getString('category'),
+			difficulty: o.getInteger('difficulty') ?? undefined,
 		});
 	}
 	catch (err) {
@@ -151,7 +152,8 @@ module.exports = {
 			.addStringOption((o) => o.setName('wrong1').setDescription('A wrong answer').setRequired(true).setMaxLength(80))
 			.addStringOption((o) => o.setName('wrong2').setDescription('Another wrong answer').setMaxLength(80))
 			.addStringOption((o) => o.setName('wrong3').setDescription('Another wrong answer').setMaxLength(80))
-			.addStringOption((o) => o.setName('category').setDescription('Category (default: community)').setMaxLength(30).setAutocomplete(true)))
+			.addStringOption((o) => o.setName('category').setDescription('Category (default: community)').setMaxLength(30).setAutocomplete(true))
+			.addIntegerOption((o) => o.setName('difficulty').setDescription('How hard it is: 1 easy, 2 medium (default), 3 hard. Harder questions pay more').setMinValue(1).setMaxValue(3)))
 		.addSubcommand((s) => s.setName('fifty').setDescription('Use a Trivia 50/50 on today\'s daily question'))
 		.addSubcommand((s) => s.setName('stats').setDescription('Your trivia record')
 			.addUserOption((o) => o.setName('user').setDescription('Someone else')))
