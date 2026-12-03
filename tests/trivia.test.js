@@ -161,3 +161,19 @@ test('keyword, master, totem and upgrade questions are well formed and never off
 	assert.deepEqual(qs, buildQuestions(cast, upgrades));
 	assert.equal(new Set(qs.map((q) => q.text)).size, qs.length);
 });
+
+test('a tiny category is not asked as often as a huge one, so its question does not keep repeating', () => {
+	let seed = 12345;
+	const rng = (n) => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return Math.floor((seed / 2147483648) * n);
+	};
+	const db = open(':memory:');
+	const trivia = createTrivia(db, () => new Date(), rng);
+	const make = (category, i) => ({ text: `${category} ${i}`, choices: ['a', 'b'], answer_index: 0, category });
+	trivia.seed([make('tiny', 0), ...Array.from({ length: 400 }, (_, i) => make('huge', i))]);
+
+	const picks = Array.from({ length: 2000 }, () => trivia.ask('g').question.category);
+	const tinyShare = picks.filter((c) => c === 'tiny').length / picks.length;
+	assert.ok(tinyShare > 0.01 && tinyShare < 0.1, `tiny share was ${tinyShare}`);
+});
