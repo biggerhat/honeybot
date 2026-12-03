@@ -51,7 +51,7 @@ const ctx = {
 const refunded = ctx.stakes.recover();
 if (refunded.length > 0) console.log(`Refunded ${refunded.length} unfinished game stake(s).`);
 const commands = loadCommands();
-const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack']);
+const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack', 'highlow', 'poker']);
 const cooldowns = new Map();
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
