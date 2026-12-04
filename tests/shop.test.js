@@ -252,3 +252,16 @@ test('solo games use the bet given, else the favorite, else ask for one', async 
 	assert.equal(await resolveBet(ask(null), { profiles }), 30);
 	assert.equal(await resolveBet(ask(75), { profiles }), 75);
 });
+
+test('the Witch Skin Hat title is the most expensive item in the shop and can be worn', () => {
+	const { economy, shop } = setup();
+	const hat = CATALOG.find((i) => i.id === 'witch-hat');
+	assert.equal(hat.kind, 'title');
+	assert.equal(hat.name, 'Owns a Witch Skin Hat (Probably Cursed)');
+	assert.ok(CATALOG.filter((i) => i.id !== hat.id).every((i) => i.price < hat.price));
+
+	rich(economy, hat.price);
+	shop.buy('g', 'u', 'witch-hat');
+	shop.equip('g', 'u', 'witch-hat');
+	assert.equal(shop.titleOf('g', 'u').name, hat.name);
+});
