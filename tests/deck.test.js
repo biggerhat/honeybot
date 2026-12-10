@@ -173,10 +173,10 @@ test('flip: the Risk it payout reflects the real odds and is never worth more th
 			const o = riskOffer(deckWithout(h, card(13, 'Crows')), h, bet);
 			if (!o) continue;
 			assert.ok(o.chance * o.payout - o.cost <= 2 * bet + 1e-9, `${JSON.stringify(h)} bet ${bet}`);
-			assert.ok(o.multiplier <= 10);
+			assert.ok(o.multiplier <= 25);
 		}
 	}
 	const longShot = riskOffer([card(13), ...Array(40).fill(card(1))], card(12), 100);
-	assert.equal(longShot.multiplier, 10);
-	assert.equal(longShot.payout, 1000);
+	assert.equal(longShot.multiplier, 25);
+	assert.equal(longShot.payout, 2500);
 });

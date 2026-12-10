@@ -7,9 +7,10 @@ const { money } = require('../lib/ui');
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral });
 const comma = (n) => n.toLocaleString('en-US');
 
-function section(shop, kind, owned, stock) {
+function section(shop, kind, owned, stock, guildId) {
 	const lines = shop.catalog.filter((i) => i.kind === kind).map((i) => {
-		const state = isConsumable(i) ? `${comma(i.price)} (you have ${stock[i.id] ?? 0})` : owned.has(i.id) ? '✅ owned' : comma(i.price);
+		const holder = i.challenge ? shop.holder(guildId, i.id) : null;
+		const state = holder ? (owned.has(i.id) ? '👑 you hold it' : `held by <@${holder.userId}>: win it with /challenge`) : isConsumable(i) ? `${comma(i.price)} (you have ${stock[i.id] ?? 0})` : owned.has(i.id) ? '✅ owned' : comma(i.price);
 		return `${label(i)}: ${state}${i.about ? `\n  ${i.about}` : ''}`;
 	});
 	return { name: KINDS[kind].label, value: lines.join('\n') };
@@ -23,7 +24,7 @@ const handlers = {
 		const embed = new EmbedBuilder()
 			.setColor(COLORS.gold)
 			.setTitle('Honeypot Casino: the shop')
-			.addFields(Object.keys(KINDS).map((kind) => section(shop, kind, owned, stock)))
+			.addFields(Object.keys(KINDS).map((kind) => section(shop, kind, owned, stock, guildId)))
 			.setFooter({ text: `You have ${comma(economy.balance(guildId, user.id))} Soulstones. Half of everything spent feeds the jackpot.` });
 		return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
 	},
@@ -97,7 +98,7 @@ module.exports = {
 		const owned = new Set(shop.owned(interaction.guildId, interaction.user.id));
 		const stock = shop.stock(interaction.guildId, interaction.user.id);
 		const pool = shop.catalog.filter((i) => {
-			if (buying) return isConsumable(i) ? (stock[i.id] ?? 0) < SHOP_MAX_STOCK : !owned.has(i.id);
+			if (buying) return isConsumable(i) ? (stock[i.id] ?? 0) < SHOP_MAX_STOCK : !owned.has(i.id) && !(i.challenge && shop.holder(interaction.guildId, i.id));
 			return KINDS[i.kind].equippable && owned.has(i.id);
 		});
 		const options = pool.map((i) => ({ name: buying ? `${label(i)} (${comma(i.price)})` : label(i), value: i.id }));

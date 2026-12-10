@@ -17,13 +17,13 @@ const OUTCOME = {
 
 const fmtMultiplier = (m) => `${Math.round(m * 10) / 10}x`;
 
-function buttons(cost, risk, disabled = false) {
+function buttons(cost, risk, bet, disabled = false) {
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder().setCustomId('flip:cheat').setLabel(`Cheat Fate (${cost})`).setEmoji('🃏').setStyle(ButtonStyle.Danger).setDisabled(disabled),
 		new ButtonBuilder().setCustomId('flip:stand').setLabel('Stand').setStyle(ButtonStyle.Secondary).setDisabled(disabled),
 	);
 	if (risk) {
-		row.addComponents(new ButtonBuilder().setCustomId('flip:risk').setLabel(`Risk it (${risk.cost}) → ${fmtMultiplier(risk.multiplier)}`).setEmoji('🎲').setStyle(ButtonStyle.Primary).setDisabled(disabled));
+		row.addComponents(new ButtonBuilder().setCustomId('flip:risk').setLabel(`Risk it (${risk.cost}) → win +${(risk.payout - bet - risk.cost).toLocaleString('en-US')} / lose -${(bet + risk.cost).toLocaleString('en-US')}`).setEmoji('🎲').setStyle(ButtonStyle.Primary).setDisabled(disabled));
 	}
 	return row;
 }
@@ -74,7 +74,7 @@ module.exports = {
 					.setColor(look.color)
 					.setTitle(look.title)
 					.addFields({ name: 'Result', value: `${change >= 0 ? '+' : ''}${change.toLocaleString('en-US')} → ${money(balance)}` });
-				await message.edit({ embeds: [embed], components: [buttons(cost, riskCard ? null : offer(), true)] });
+				await message.edit({ embeds: [embed], components: [buttons(cost, riskCard ? null : offer(), bet, true)] });
 			}
 			finally {
 				stake.release();
@@ -87,7 +87,7 @@ module.exports = {
 				const note = dealt === 'lose'
 					? '\n\n🃏 You flipped the Black Joker. Cursed: no cheating, no second chances.'
 					: '\n\n🃏 The House flipped the Black Joker and loses on the spot.';
-				const reply = await interaction.reply({ embeds: [board()], components: [buttons(cost, null, true)], withResponse: true });
+				const reply = await interaction.reply({ embeds: [board()], components: [buttons(cost, null, bet, true)], withResponse: true });
 				return await settle(reply.resource.message, note);
 			}
 			catch (err) {
@@ -96,7 +96,7 @@ module.exports = {
 			}
 		}
 
-		const reply = await interaction.reply({ embeds: [board()], components: [buttons(cost, offer())], withResponse: true });
+		const reply = await interaction.reply({ embeds: [board()], components: [buttons(cost, offer(), bet)], withResponse: true });
 		const message = reply.resource.message;
 		const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: GAME_TIMEOUT_MS });
 

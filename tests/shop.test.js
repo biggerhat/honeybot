@@ -265,3 +265,17 @@ test('the Witch Skin Hat title is the most expensive item in the shop and can be
 	shop.equip('g', 'u', 'witch-hat');
 	assert.equal(shop.titleOf('g', 'u').name, hat.name);
 });
+
+test('the Regular Human Bartender title is a pricey title below the Witch Skin Hat and can be worn', () => {
+	const { economy, shop } = setup();
+	const item = CATALOG.find((i) => i.id === 'bartender');
+	assert.equal(item.kind, 'title');
+	assert.equal(item.name, 'Regular Human Bartender');
+	assert.ok(item.price > CATALOG.find((i) => i.id === 'red-joker').price);
+	assert.ok(item.price < CATALOG.find((i) => i.id === 'witch-hat').price);
+
+	rich(economy, item.price);
+	shop.buy('g', 'u', 'bartender');
+	shop.equip('g', 'u', 'bartender');
+	assert.equal(shop.titleOf('g', 'u').name, item.name);
+});
