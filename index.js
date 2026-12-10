@@ -19,6 +19,7 @@ const { createAlerts } = require('./lib/alerts');
 const emoji = require('./lib/emoji');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
+const { handleButton: handleTitleButton } = require('./lib/titlechallenges');
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) {
@@ -87,6 +88,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		return handleDailyButton(interaction, ctx).catch((err) => {
 			console.error('Daily button failed:', err);
 			ctx.alerts.error('daily button', err);
+		});
+	}
+
+	// Title challenge answers are persistent too (the pending challenge is a database row).
+	if (interaction.isButton() && interaction.customId.startsWith('title:')) {
+		return handleTitleButton(interaction, ctx).catch((err) => {
+			console.error('Title button failed:', err);
+			ctx.alerts.error('title button', err);
 		});
 	}
 

@@ -6,8 +6,11 @@ const { createEconomy } = require('../lib/economy');
 const { createStakes } = require('../lib/stakes');
 const { createShop } = require('../lib/shop');
 const { createChallenges } = require('../lib/challenges');
-const { TITLE_PROTECT_MS, TITLE_COOLDOWN_MS } = require('../lib/constants');
+const {
+	TITLE_PROTECT_MS, TITLE_COOLDOWN_MS, TITLE_ACCEPT_MS, TITLE_REMIND_BEFORE_MS,
+} = require('../lib/constants');
 const command = require('../commands/challenge');
+const fights = require('../lib/titlechallenges');
 
 class FakeCollector extends EventEmitter {
 	stop(reason) {
@@ -75,39 +78,59 @@ test('challenge checks: vacant, self, new-holder protection and the challenger c
 	assert.equal(t.challenges.check('g', 'champion', 'bob').ok, true);
 });
 
-function run(t, { game = 'duel', bet = 100, rig } = {}) {
-	const [alice, bob] = [person('alice'), person('bob')];
-	const collector = new FakeCollector();
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+function run(t, { game = 'duel', bet = 100, sub = 'start' } = {}) {
+	const people = { alice: person('alice'), bob: person('bob') };
+	const [alice, bob] = [people.alice, people.bob];
 	const table = new FakeCollector();
-	const edits = [];
+	const sent = [];
 	const message = {
-		createMessageComponentCollector: () => collector,
-		edit: async (p) => { edits.push(p); },
+		id: 'm1', channelId: 'c', url: 'https://discord.test/m1', edit: async (p) => { sent.push(['edit', p]); },
 	};
+	const channel = {
+		createMessageComponentCollector: () => table,
+		send: async (p) => { sent.push(['send', p]); },
+		messages: { fetch: async () => message },
+	};
+	const client = { users: { fetch: async (id) => people[id] ?? Promise.reject(new Error('unknown')) }, channels: { fetch: async () => channel } };
 	const options = { title: 'champion', game };
+	const replies = [];
 	const interaction = {
 		id: 'c1',
 		guildId: 'g',
 		user: bob,
-		client: { users: { fetch: async () => alice } },
-		channel: { createMessageComponentCollector: () => table },
-		options: {
-			getString: (k) => options[k],
-			getInteger: () => bet,
-		},
-		reply: async (p) => { edits.push(p); return { resource: { message } }; },
+		client,
+		channel,
+		options: { getSubcommand: () => sub, getString: (k) => options[k], getInteger: () => bet },
+		reply: async (p) => { replies.push(p); return { resource: { message } }; },
 	};
 	const click = (user, customId) => {
 		const updates = [];
 		return {
-			user, customId, updates, reply: async (p) => updates.push(p), update: async (p) => { updates.push(p); edits.push(p); },
+			id: 'b1',
+			guildId: 'g',
+			user,
+			customId,
+			client,
+			channel,
+			message,
+			updates,
+			reply: async (p) => updates.push(p),
+			update: async (p) => { updates.push(p); },
 		};
 	};
 	const ctx = {
-		economy: t.economy, stakes: t.stakes, busy: t.busy, shop: t.shop, challenges: t.challenges,
+		economy: t.economy, stakes: t.stakes, busy: t.busy, shop: t.shop, challenges: t.challenges, db: t.db,
 	};
 	return {
-		go: () => command.execute(interaction, ctx), collector, table, edits, click, alice, bob, rig,
+		go: () => command.execute(interaction, ctx), ctx, client, table, sent, replies, click, alice, bob, message,
+		press: async (user, action, id = 1) => {
+			const c = click(user, `title:${id}:${action}`);
+			await fights.handleButton(c, ctx);
+			return c;
+		},
 	};
 }
 
@@ -120,43 +143,142 @@ function seatedChampion() {
 	return t;
 }
 
-test('the holder declining forfeits the title and refunds the challenger', async () => {
+test('starting a challenge stores it, pings the holder and stakes nothing yet', async () => {
 	const t = seatedChampion();
 	const before = t.economy.balance('g', 'bob');
 	const r = run(t);
 	await r.go();
-	assert.equal(t.busy.size, 0, 'nobody is locked while the holder decides');
-	assert.equal(t.economy.balance('g', 'bob'), before, 'nothing is staked until the holder accepts');
-	r.collector.emit('collect', r.click(r.alice, 'title:decline'));
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(t.shop.holder('g', 'champion').userId, 'bob');
+	assert.equal(t.busy.size, 0);
 	assert.equal(t.economy.balance('g', 'bob'), before);
+	assert.equal(t.stakes.open().length, 0);
+	const row = t.challenges.get(1);
+	assert.deepEqual([row.challenger_id, row.holder_id, row.bet, row.message_id], ['bob', 'alice', 100, 'm1']);
+	assert.equal(r.replies[0].content, '<@alice>');
+	assert.equal(r.replies[0].components[0].components[0].data.custom_id, 'title:1:accept');
+});
+
+test('/challenge pending lists what is open for either side, with a link', async () => {
+	const t = seatedChampion();
+	await run(t).go();
+	for (const [who, text] of [['alice', /challenges you/], ['bob', /You challenged/]]) {
+		const r = run(t, { sub: 'pending' });
+		const replies = [];
+		await command.execute({
+			guildId: 'g',
+			user: person(who),
+			client: { users: { fetch: async (id) => person(id) } },
+			options: { getSubcommand: () => 'pending' },
+			reply: async (p) => replies.push(p),
+		}, r.ctx);
+		assert.match(replies[0].content, text);
+		assert.match(replies[0].content, /channels\/g\/c\/m1/);
+	}
+	const none = [];
+	await command.execute({
+		guildId: 'g', user: person('carol'), client: {}, options: { getSubcommand: () => 'pending' }, reply: async (p) => none.push(p),
+	}, run(t).ctx);
+	assert.match(none[0].content, /no open/);
+});
+
+test('the holder forfeiting by button gives the title away; strangers and the challenger cannot answer', async () => {
+	const t = seatedChampion();
+	const r = await run(t);
+	await r.go();
+	assert.match((await r.press(r.bob, 'accept')).updates[0].content, /Waiting on the holder/);
+	assert.match((await r.press(person('carol'), 'decline')).updates[0].content, /not yours/);
+	assert.equal(t.shop.holder('g', 'champion').userId, 'alice');
+	const c = await r.press(r.alice, 'decline');
+	assert.equal(t.shop.holder('g', 'champion').userId, 'bob');
+	assert.equal(c.updates[0].embeds[0].data.title, 'Title forfeited');
+	assert.equal(t.challenges.get(1), null);
+	assert.match((await r.press(r.alice, 'decline')).updates[0].content, /already over/);
+});
+
+test('answering still works with nothing in memory: the button needs only the database row', async () => {
+	const t = seatedChampion();
+	await run(t).go();
+	const fresh = run(t);
+	const c = await fresh.press(fresh.alice, 'accept');
+	assert.equal(t.busy.size, 0);
+	assert.equal(t.stakes.open().length, 0);
+	assert.ok(c.updates[0].embeds[0].data.title.startsWith('Title duel'));
+});
+
+test('an unanswered challenge forfeits when its day is up, and is untouched before', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	await fights.expireDue(r.client, r.ctx);
+	assert.equal(t.shop.holder('g', 'champion').userId, 'alice');
+	t.advance(TITLE_ACCEPT_MS);
+	await fights.expireDue(r.client, r.ctx);
+	assert.equal(t.shop.holder('g', 'champion').userId, 'bob');
+	assert.equal(t.challenges.get(1), null);
+	assert.equal(r.sent.find(([k]) => k === 'edit')[1].embeds[0].data.title, 'Title forfeited');
+	assert.match(r.sent.find(([k]) => k === 'send')[1].content, /now holds/);
+	await fights.expireDue(r.client, r.ctx);
+	assert.equal(r.sent.filter(([k]) => k === 'edit').length, 1, 'only once');
+});
+
+test('the holder is reminded once, halfway to forfeiting', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	await fights.remindDue(r.client, r.ctx);
+	assert.equal(r.sent.length, 0);
+	t.advance(TITLE_ACCEPT_MS - TITLE_REMIND_BEFORE_MS);
+	await fights.remindDue(r.client, r.ctx);
+	await fights.remindDue(r.client, r.ctx);
+	const pings = r.sent.filter(([k]) => k === 'send');
+	assert.equal(pings.length, 1);
+	assert.match(pings[0][1].content, /^<@alice>.*discord\.test\/m1/);
+});
+
+test('a challenge is void if the holder lost the title in the meantime', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	t.shop.transferTitle('g', 'champion', 'carol');
+	t.advance(TITLE_ACCEPT_MS);
+	await fights.expireDue(r.client, r.ctx);
+	assert.equal(t.shop.holder('g', 'champion').userId, 'carol');
+	assert.equal(r.sent.find(([k]) => k === 'edit')[1].embeds[0].data.title, 'Challenge void');
+});
+
+test('accepting stakes both sides then, and a challenger who went broke cancels it', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	t.economy.adjust('g', 'bob', -t.economy.balance('g', 'bob'), 'test');
+	const c = await r.press(r.alice, 'accept');
+	assert.equal(c.updates[0].embeds[0].data.title, 'Challenge cancelled');
+	assert.equal(t.shop.holder('g', 'champion').userId, 'alice');
 	assert.equal(t.busy.size, 0);
 	assert.equal(t.stakes.open().length, 0);
 });
 
-test('an unanswered challenge expires into a forfeit', async () => {
+test('a holder who cannot cover the bet can try again later; nothing is left staked', async () => {
 	const t = seatedChampion();
 	const r = run(t);
 	await r.go();
-	r.collector.stop('time');
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(t.shop.holder('g', 'champion').userId, 'bob');
-	assert.equal(t.busy.size, 0);
+	const keep = t.economy.balance('g', 'alice');
+	t.economy.adjust('g', 'alice', -keep + 10, 'test');
+	const c = await r.press(r.alice, 'accept');
+	assert.match(c.updates[0].content, /only have/);
+	assert.ok(t.challenges.get(1), 'still open');
 	assert.equal(t.stakes.open().length, 0);
 });
 
 test('a duel decides the title: it moves only when the challenger wins, and money is conserved', async () => {
 	const seen = new Set();
-	for (let n = 0; n < 40 && seen.size < 2; n++) {
+	for (let n = 0; n < 60 && seen.size < 2; n++) {
 		const t = seatedChampion();
 		const start = t.economy.balance('g', 'bob');
 		const r = run(t);
 		await r.go();
 		const total = () => t.economy.balance('g', 'alice') + t.economy.balance('g', 'bob') + t.economy.jackpot('g');
 		const before = total();
-		r.collector.emit('collect', r.click(r.alice, 'title:accept'));
-		await new Promise((resolve) => setImmediate(resolve));
+		await r.press(r.alice, 'accept');
 		assert.equal(t.busy.size, 0);
 		assert.equal(t.stakes.open().length, 0);
 		assert.equal(total(), before);
@@ -169,35 +291,20 @@ test('a duel decides the title: it moves only when the challenger wins, and mone
 	assert.equal(seen.size, 2, 'both outcomes occur');
 });
 
-test('refuses when the holder cannot cover the bet or someone is busy', async () => {
-	const t = seatedChampion();
-	t.economy.adjust('g', 'alice', -t.economy.balance('g', 'alice') + 50, 'test');
-	let r = run(t);
-	await r.go();
-	assert.equal(t.busy.size, 0);
-	assert.equal(t.stakes.open().length, 0);
-	t.economy.adjust('g', 'alice', 1_000, 'test');
-	t.busy.add('g:alice');
-	r = run(t);
-	await r.go();
-	assert.equal(t.stakes.open().length, 0);
-});
-
 test('a poker challenge settles through the table and only a challenger win moves the title', async () => {
 	const seen = new Set();
 	for (let n = 0; n < 60 && seen.size < 2; n++) {
 		const t = seatedChampion();
 		const r = run(t, { game: 'poker' });
 		await r.go();
-		r.collector.emit('collect', r.click(r.alice, 'title:accept'));
-		await new Promise((resolve) => setImmediate(resolve));
-		assert.equal(t.busy.size, 2, 'still locked while they play');
-		r.table.emit('collect', r.click(r.alice, 'pkv:c1:draw'));
-		r.table.emit('collect', r.click(r.bob, 'pkv:c1:draw'));
-		await new Promise((resolve) => setImmediate(resolve));
+		await r.press(r.alice, 'accept');
+		assert.equal(t.busy.size, 2, 'locked while they play');
+		r.table.emit('collect', r.click(r.alice, 'pkv:b1:draw'));
+		r.table.emit('collect', r.click(r.bob, 'pkv:b1:draw'));
+		await tick();
 		assert.equal(t.busy.size, 0);
 		assert.equal(t.stakes.open().length, 0);
-		const text = r.edits.at(-1).embeds[0].data.description;
+		const text = r.sent.at(-1)[1].embeds[0].data.description;
 		const holder = t.shop.holder('g', 'champion').userId;
 		assert.equal(holder === 'bob', /takes/.test(text));
 		seen.add(holder);
@@ -205,25 +312,15 @@ test('a poker challenge settles through the table and only a challenger win move
 	assert.equal(seen.size, 2);
 });
 
-test('a pending challenge is void if the holder lost the title in the meantime', async () => {
+test('refuses to start when the holder cannot cover the bet or someone is busy', async () => {
 	const t = seatedChampion();
-	const r = run(t);
+	t.economy.adjust('g', 'alice', -t.economy.balance('g', 'alice') + 50, 'test');
+	let r = run(t);
 	await r.go();
-	t.shop.transferTitle('g', 'champion', 'carol');
-	r.collector.stop('time');
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(t.shop.holder('g', 'champion').userId, 'carol');
-	assert.equal(r.edits.at(-1).embeds[0].data.title, 'Challenge void');
-});
-
-test('accepting stakes both sides then, and a challenger who went broke cancels it', async () => {
-	const t = seatedChampion();
-	const r = run(t);
+	assert.equal(t.challenges.get(1), null);
+	t.economy.adjust('g', 'alice', 1_000, 'test');
+	t.busy.add('g:alice');
+	r = run(t);
 	await r.go();
-	t.economy.adjust('g', 'bob', -t.economy.balance('g', 'bob'), 'test');
-	r.collector.emit('collect', r.click(r.alice, 'title:accept'));
-	await new Promise((resolve) => setImmediate(resolve));
-	assert.equal(t.shop.holder('g', 'champion').userId, 'alice');
-	assert.equal(t.busy.size, 0);
-	assert.equal(t.stakes.open().length, 0);
+	assert.equal(t.challenges.get(1), null);
 });
