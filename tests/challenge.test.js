@@ -125,8 +125,8 @@ test('the holder declining forfeits the title and refunds the challenger', async
 	const before = t.economy.balance('g', 'bob');
 	const r = run(t);
 	await r.go();
-	assert.equal(t.busy.size, 2);
-	assert.equal(t.economy.balance('g', 'bob'), before - 100, 'challenger stake escrowed');
+	assert.equal(t.busy.size, 0, 'nobody is locked while the holder decides');
+	assert.equal(t.economy.balance('g', 'bob'), before, 'nothing is staked until the holder accepts');
 	r.collector.emit('collect', r.click(r.alice, 'title:decline'));
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.equal(t.shop.holder('g', 'champion').userId, 'bob');
@@ -154,7 +154,7 @@ test('a duel decides the title: it moves only when the challenger wins, and mone
 		const r = run(t);
 		await r.go();
 		const total = () => t.economy.balance('g', 'alice') + t.economy.balance('g', 'bob') + t.economy.jackpot('g');
-		const before = total() + 100;
+		const before = total();
 		r.collector.emit('collect', r.click(r.alice, 'title:accept'));
 		await new Promise((resolve) => setImmediate(resolve));
 		assert.equal(t.busy.size, 0);
@@ -203,4 +203,27 @@ test('a poker challenge settles through the table and only a challenger win move
 		seen.add(holder);
 	}
 	assert.equal(seen.size, 2);
+});
+
+test('a pending challenge is void if the holder lost the title in the meantime', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	t.shop.transferTitle('g', 'champion', 'carol');
+	r.collector.stop('time');
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(t.shop.holder('g', 'champion').userId, 'carol');
+	assert.equal(r.edits.at(-1).embeds[0].data.title, 'Challenge void');
+});
+
+test('accepting stakes both sides then, and a challenger who went broke cancels it', async () => {
+	const t = seatedChampion();
+	const r = run(t);
+	await r.go();
+	t.economy.adjust('g', 'bob', -t.economy.balance('g', 'bob'), 'test');
+	r.collector.emit('collect', r.click(r.alice, 'title:accept'));
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(t.shop.holder('g', 'champion').userId, 'alice');
+	assert.equal(t.busy.size, 0);
+	assert.equal(t.stakes.open().length, 0);
 });

@@ -43,53 +43,27 @@ module.exports = {
 
 		const locks = [`${guildId}:${user.id}`, `${guildId}:${holder.id}`];
 		if (locks.some((l) => busy.has(l))) return interaction.reply(ephemeral('One of you is already in a game.'));
+		if (economy.balance(guildId, user.id) < bet) return interaction.reply(ephemeral(`You only have ${money(economy.balance(guildId, user.id))}.`));
 		if (economy.balance(guildId, holder.id) < bet) return interaction.reply(ephemeral(`${holder} can't cover ${money(bet)}. Try a smaller bet.`));
-		let challengerStake;
-		try {
-			challengerStake = stakes.take(guildId, user.id, bet, 'title:stake');
-		}
-		catch (err) {
-			if (!(err instanceof InsufficientFunds)) throw err;
-			return interaction.reply(ephemeral(`You only have ${money(err.balance)}.`));
-		}
-		locks.forEach((l) => busy.add(l));
 		const release = () => locks.forEach((l) => busy.delete(l));
-		let staked = true;
-		const refundChallenger = () => {
-			if (!staked) return;
-			staked = false;
-			stakes.settle(challengerStake, bet, 'title:refund');
-		};
 		const take = (to) => shop.transferTitle(guildId, item.id, to.id);
 
-		let message;
 		const invite = new EmbedBuilder()
 			.setColor(accent(shop.worn(guildId, user.id), COLORS.gold))
 			.setTitle(`Title challenge: ${label(item)}`)
-			.setDescription(`${user} challenges ${holder} for **${item.name}** at ${game === 'poker' ? 'poker' : 'a Fate duel'}, ${money(bet)} each.\nWinner takes the pot (${Math.round(DUEL_CUT * 100)}% feeds the jackpot), and if ${user} wins they take the title too. A tie leaves it with the holder.\n${holder} has <t:${Math.floor(Date.now() / 1000) + TITLE_ACCEPT_MS / 1000}:R> to answer; declining or not answering forfeits the title.`);
+			.setDescription(`${user} challenges ${holder} for **${item.name}** at ${game === 'poker' ? 'poker' : 'a Fate duel'}, ${money(bet)} each (staked once ${holder} accepts).\nWinner takes the pot (${Math.round(DUEL_CUT * 100)}% feeds the jackpot), and if ${user} wins they take the title too. A tie leaves it with the holder.\n${holder} has until <t:${Math.floor(Date.now() / 1000) + TITLE_ACCEPT_MS / 1000}:f> to answer; declining or not answering forfeits the title.`);
 
-		try {
-			challenges.record(guildId, item.id, user.id, holder.id, game);
-			const reply = await interaction.reply({ content: `${holder}`, embeds: [invite], components: [row()], withResponse: true });
-			message = reply.resource.message;
-		}
-		catch (err) {
-			refundChallenger();
-			release();
-			throw err;
-		}
+		challenges.record(guildId, item.id, user.id, holder.id, game);
+		const reply = await interaction.reply({ content: `${holder}`, embeds: [invite], components: [row()], withResponse: true });
+		const message = reply.resource.message;
 		const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: TITLE_ACCEPT_MS });
-		let holderStake = null;
+
+		const stillHolds = () => shop.holder(guildId, item.id)?.userId === holder.id;
 
 		async function forfeit(edit, title) {
-			try {
-				refundChallenger();
-				take(user);
-				await edit({ content: '', embeds: [invite.setColor(COLORS.win).setTitle(title).setDescription(`${holder} forfeits. ${user} is now **${label(item)}**.`)], components: [row(true)] });
-			}
-			finally {
-				release();
-			}
+			if (!stillHolds()) return edit({ content: '', embeds: [invite.setColor(COLORS.push).setTitle('Challenge void').setDescription(`${holder} no longer holds **${item.name}**.`)], components: [row(true)] });
+			take(user);
+			await edit({ content: '', embeds: [invite.setColor(COLORS.win).setTitle(title).setDescription(`${holder} forfeits. ${user} is now **${label(item)}**.`)], components: [row(true)] });
 		}
 
 		collector.on('collect', async (i) => {
@@ -97,17 +71,34 @@ module.exports = {
 			if (!isHolder && i.user.id !== user.id) return i.reply(ephemeral('This challenge is not yours.'));
 			if (!isHolder) return i.reply(ephemeral('Waiting on the holder.'));
 
+			if (!stillHolds()) {
+				collector.stop('void');
+				return i.update({ content: '', embeds: [invite.setColor(COLORS.push).setTitle('Challenge void').setDescription(`${holder} no longer holds **${item.name}**.`)], components: [row(true)] });
+			}
 			if (i.customId === 'title:decline') {
 				collector.stop('forfeit');
 				return forfeit((p) => i.update(p), 'Title forfeited');
+			}
+			if (locks.some((l) => busy.has(l))) return i.reply(ephemeral('One of you is in another game right now. Try again when it ends.'));
+			let challengerStake;
+			let holderStake;
+			try {
+				challengerStake = stakes.take(guildId, user.id, bet, 'title:stake');
+			}
+			catch (err) {
+				if (!(err instanceof InsufficientFunds)) throw err;
+				collector.stop('cancelled');
+				return i.update({ content: '', embeds: [invite.setColor(COLORS.push).setTitle('Challenge cancelled').setDescription(`${user} can no longer cover ${money(bet)}.`)], components: [row(true)] });
 			}
 			try {
 				holderStake = stakes.take(guildId, holder.id, bet, 'title:stake');
 			}
 			catch (err) {
 				if (!(err instanceof InsufficientFunds)) throw err;
+				stakes.settle(challengerStake, bet, 'title:refund');
 				return i.reply(ephemeral(`You only have ${money(err.balance)}.`));
 			}
+			locks.forEach((l) => busy.add(l));
 
 			collector.stop('accepted');
 			const ids = [challengerStake, holderStake];
@@ -122,7 +113,6 @@ module.exports = {
 					await playTable(interaction, message, players, ids, {
 						bet, ctx, release, onResult: (winner) => `\n${crown(winner)}`,
 					});
-					staked = false;
 					return undefined;
 				}
 				const { rounds, winner } = resolveDuel(new FateDeck());
@@ -140,11 +130,9 @@ module.exports = {
 					economy.feedJackpot(guildId, pot - prize);
 					result.setColor(COLORS.win).setDescription(`${players[winner]} wins ${money(prize)}!${crown(winner)}`);
 				}
-				staked = false;
 				await i.update({ content: '', embeds: [result], components: [row(true)] });
 			}
 			finally {
-				staked = false;
 				if (game !== 'poker') release();
 			}
 			return undefined;
@@ -152,7 +140,7 @@ module.exports = {
 
 		collector.on('end', async (_collected, reason) => {
 			if (reason !== 'time') return;
-			await forfeit((p) => message.edit(p).catch(() => null), 'Title forfeited');
+			await forfeit((p) => message.edit(p).catch(() => null), 'Title forfeited').catch(() => null);
 		});
 		return undefined;
 	},
