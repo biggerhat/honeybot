@@ -219,7 +219,9 @@ async function versus(interaction, ctx) {
 	return undefined;
 }
 
-async function playTable(interaction, message, players, stakeIds, { bet, ctx, release }) {
+async function playTable(interaction, message, players, stakeIds, {
+	bet, ctx, release, onResult,
+}) {
 	const { economy, stakes, shop } = ctx;
 	const { guildId } = interaction;
 	const id = interaction.id;
@@ -276,6 +278,7 @@ async function playTable(interaction, message, players, stakeIds, { bet, ctx, re
 				economy.feedJackpot(guildId, pot - prize);
 				headline = `${players[winner]} wins ${money(prize)} with ${versusLabel(hands[winner])}!`;
 			}
+			if (onResult) headline += onResult(result === 0 ? null : (result > 0 ? 0 : 1)) ?? '';
 			const embed = new EmbedBuilder()
 				.setColor(result === 0 ? COLORS.push : COLORS.win)
 				.setTitle(`Fate poker: ${players[0].displayName} vs ${players[1].displayName}`)
@@ -329,6 +332,7 @@ async function playTable(interaction, message, players, stakeIds, { bet, ctx, re
 }
 
 module.exports = {
+	playTable,
 	data: new SlashCommandBuilder()
 		.setName('poker')
 		.setDescription('Fate poker: five-card draw against the House, or head to head against another player')

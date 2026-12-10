@@ -9,6 +9,7 @@ const { createTrivia } = require('./lib/trivia');
 const { createDaily } = require('./lib/daily');
 const { createSubmissions } = require('./lib/submissions');
 const { createShop } = require('./lib/shop');
+const { createChallenges } = require('./lib/challenges');
 const { createProfiles } = require('./lib/profile');
 const { createStakes } = require('./lib/stakes');
 const { createSettings } = require('./lib/settings');
@@ -32,10 +33,12 @@ if (seeded > 0) console.log(`Added ${seeded} trivia question(s).`);
 
 // `busy` holds "guild:user" keys for anyone mid-game, so stakes can't be double-spent.
 const economy = createEconomy(db);
+const shop = createShop(db, { economy });
 const ctx = {
 	db,
 	economy,
-	shop: createShop(db, { economy }),
+	shop,
+	challenges: createChallenges(db, { shop }),
 	profiles: createProfiles(db),
 	stakes: createStakes(db, economy),
 	settings: createSettings(db),
@@ -53,7 +56,7 @@ const ctx = {
 const refunded = ctx.stakes.recover();
 if (refunded.length > 0) console.log(`Refunded ${refunded.length} unfinished game stake(s).`);
 const commands = loadCommands();
-const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack', 'highlow', 'poker']);
+const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack', 'highlow', 'poker', 'challenge']);
 const cooldowns = new Map();
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
