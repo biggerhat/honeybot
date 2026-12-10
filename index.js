@@ -10,6 +10,7 @@ const { createDaily } = require('./lib/daily');
 const { createSubmissions } = require('./lib/submissions');
 const { createShop } = require('./lib/shop');
 const { createChallenges } = require('./lib/challenges');
+const { createTitleGames } = require('./lib/titlegames');
 const { createProfiles } = require('./lib/profile');
 const { createStakes } = require('./lib/stakes');
 const { createSettings } = require('./lib/settings');
@@ -20,6 +21,7 @@ const emoji = require('./lib/emoji');
 const { startScheduler, handleDailyButton } = require('./lib/scheduler');
 const { loadCommands } = require('./lib/commands');
 const { handleButton: handleTitleButton } = require('./lib/titlechallenges');
+const { handleButton: handlePokerButton } = require('./lib/titlepoker');
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) {
@@ -40,6 +42,7 @@ const ctx = {
 	economy,
 	shop,
 	challenges: createChallenges(db, { shop }),
+	titleGames: createTitleGames(db),
 	profiles: createProfiles(db),
 	stakes: createStakes(db, economy),
 	settings: createSettings(db),
@@ -54,7 +57,7 @@ const ctx = {
 	reviewGuildId: process.env.TRIVIA_REVIEW_GUILD_ID || null,
 };
 // Anything still escrowed means the bot died mid-game: give those stakes back before anyone plays.
-const refunded = ctx.stakes.recover();
+const refunded = ctx.stakes.recover(ctx.titleGames.stakeIds());
 if (refunded.length > 0) console.log(`Refunded ${refunded.length} unfinished game stake(s).`);
 const commands = loadCommands();
 const GAME_COMMANDS = new Set(['flip', 'duel', 'slots', 'blackjack', 'highlow', 'poker', 'challenge']);
@@ -96,6 +99,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		return handleTitleButton(interaction, ctx).catch((err) => {
 			console.error('Title button failed:', err);
 			ctx.alerts.error('title button', err);
+		});
+	}
+
+	if (interaction.isButton() && interaction.customId.startsWith('tpk:')) {
+		return handlePokerButton(interaction, ctx).catch((err) => {
+			console.error('Title poker button failed:', err);
+			ctx.alerts.error('title poker button', err);
 		});
 	}
 

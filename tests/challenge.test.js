@@ -6,8 +6,10 @@ const { createEconomy } = require('../lib/economy');
 const { createStakes } = require('../lib/stakes');
 const { createShop } = require('../lib/shop');
 const { createChallenges } = require('../lib/challenges');
+const { createTitleGames } = require('../lib/titlegames');
+const poker = require('../lib/titlepoker');
 const {
-	TITLE_PROTECT_MS, TITLE_COOLDOWN_MS, TITLE_ACCEPT_MS, TITLE_REMIND_BEFORE_MS,
+	TITLE_PROTECT_MS, TITLE_COOLDOWN_MS, TITLE_ACCEPT_MS, TITLE_REMIND_BEFORE_MS, TITLE_POKER_MS,
 } = require('../lib/constants');
 const command = require('../commands/challenge');
 const fights = require('../lib/titlechallenges');
@@ -30,9 +32,10 @@ function setup() {
 	const stakes = createStakes(db, economy);
 	const shop = createShop(db, { economy, now });
 	const challenges = createChallenges(db, { shop, now });
+	const titleGames = createTitleGames(db, { now });
 	const fund = (id, n) => economy.adjust('g', id, n, 'test');
 	return {
-		db, economy, stakes, shop, challenges, busy: new Set(), fund, advance: (ms) => { clock = new Date(clock.getTime() + ms); },
+		db, economy, stakes, shop, challenges, titleGames, busy: new Set(), fund, advance: (ms) => { clock = new Date(clock.getTime() + ms); },
 	};
 }
 
@@ -79,8 +82,6 @@ test('challenge checks: vacant, self, new-holder protection and the challenger c
 });
 
 
-const tick = () => new Promise((resolve) => setImmediate(resolve));
-
 function run(t, { game = 'duel', bet = 100, sub = 'start' } = {}) {
 	const people = { alice: person('alice'), bob: person('bob') };
 	const [alice, bob] = [people.alice, people.bob];
@@ -122,7 +123,7 @@ function run(t, { game = 'duel', bet = 100, sub = 'start' } = {}) {
 		};
 	};
 	const ctx = {
-		economy: t.economy, stakes: t.stakes, busy: t.busy, shop: t.shop, challenges: t.challenges, db: t.db,
+		economy: t.economy, stakes: t.stakes, busy: t.busy, shop: t.shop, challenges: t.challenges, titleGames: t.titleGames, db: t.db,
 	};
 	return {
 		go: () => command.execute(interaction, ctx), ctx, client, table, sent, replies, click, alice, bob, message,
@@ -291,25 +292,89 @@ test('a duel decides the title: it moves only when the challenger wins, and mone
 	assert.equal(seen.size, 2, 'both outcomes occur');
 });
 
-test('a poker challenge settles through the table and only a challenger win moves the title', async () => {
+function pokerPress(r, user, customId) {
+	const c = r.click(user, customId);
+	return poker.handleButton(c, r.ctx).then(() => c);
+}
+
+async function startPoker(t) {
+	const r = run(t, { game: 'poker' });
+	await r.go();
+	const accept = await r.press(r.alice, 'accept');
+	return { r, accept };
+}
+
+test('poker is async: accepting deals a saved game, stakes stay escrowed and nobody is locked', async () => {
+	const t = seatedChampion();
+	const before = t.economy.balance('g', 'bob');
+	const { r, accept } = await startPoker(t);
+	assert.equal(t.busy.size, 0);
+	assert.equal(t.stakes.open().length, 2);
+	assert.equal(t.economy.balance('g', 'bob'), before - 100);
+	assert.equal(t.challenges.get(1), null);
+	const game = t.titleGames.get(1);
+	assert.deepEqual([game.challenger_id, game.holder_id, game.message_id], ['bob', 'alice', 'm1']);
+	assert.equal(game.hands.length, 2);
+	assert.equal(game.hands[0].length, 5);
+	assert.equal(accept.updates[0].components[0].components[0].data.custom_id, 'tpk:1:show');
+	assert.equal(t.titleGames.activeFor('g', 'champion'), true);
+	assert.deepEqual(t.stakes.recover(t.titleGames.stakeIds()), [], 'a restart leaves saved games staked');
+	assert.equal(t.stakes.open().length, 2);
+	assert.ok(r);
+});
+
+test('each player draws on their own time, strangers cannot play, and the showdown settles once both have drawn', async () => {
 	const seen = new Set();
 	for (let n = 0; n < 60 && seen.size < 2; n++) {
 		const t = seatedChampion();
-		const r = run(t, { game: 'poker' });
-		await r.go();
-		await r.press(r.alice, 'accept');
-		assert.equal(t.busy.size, 2, 'locked while they play');
-		r.table.emit('collect', r.click(r.alice, 'pkv:b1:draw'));
-		r.table.emit('collect', r.click(r.bob, 'pkv:b1:draw'));
-		await tick();
-		assert.equal(t.busy.size, 0);
+		const { r } = await startPoker(t);
+		const total = () => t.economy.balance('g', 'alice') + t.economy.balance('g', 'bob') + t.economy.jackpot('g') + t.stakes.open().reduce((a, x) => a + x.amount, 0);
+		const before = total();
+		assert.match((await pokerPress(r, person('carol'), 'tpk:1:show')).updates[0].content, /not yours/);
+		const look = await pokerPress(r, r.bob, 'tpk:1:show');
+		assert.equal(look.updates[0].components.length, 2);
+		await pokerPress(r, r.bob, 'tpk:1:suggest');
+		await pokerPress(r, r.bob, 'tpk:1:hold:0');
+		await pokerPress(r, r.bob, 'tpk:1:draw');
+		assert.match((await pokerPress(r, r.bob, 'tpk:1:draw')).updates[0].content, /already drew/);
+		assert.equal(t.stakes.open().length, 2, 'still waiting on the holder');
+		assert.equal(t.titleGames.get(1).drawn.join(), 'true,false');
+		await pokerPress(r, r.alice, 'tpk:1:draw');
+		assert.equal(t.titleGames.get(1), null);
 		assert.equal(t.stakes.open().length, 0);
+		assert.equal(total(), before);
 		const text = r.sent.at(-1)[1].embeds[0].data.description;
 		const holder = t.shop.holder('g', 'champion').userId;
 		assert.equal(holder === 'bob', /takes/.test(text));
 		seen.add(holder);
 	}
 	assert.equal(seen.size, 2);
+});
+
+test('at the deadline anyone who has not drawn stands pat and the game settles', async () => {
+	const t = seatedChampion();
+	const { r } = await startPoker(t);
+	await poker.expireGames(r.client, r.ctx);
+	assert.equal(t.stakes.open().length, 2, 'not yet');
+	t.advance(TITLE_POKER_MS);
+	await poker.expireGames(r.client, r.ctx);
+	assert.equal(t.titleGames.get(1), null);
+	assert.equal(t.stakes.open().length, 0);
+	await poker.expireGames(r.client, r.ctx);
+	assert.equal(r.sent.filter(([k]) => k === 'edit').length, 1);
+});
+
+test('a title that changed hands during the game stays put; a second game for the same title cannot start', async () => {
+	const t = seatedChampion();
+	const { r } = await startPoker(t);
+	const again = run(t);
+	await again.go();
+	assert.equal(t.challenges.get(2), null, 'blocked while a game is open');
+	t.shop.transferTitle('g', 'champion', 'carol');
+	t.advance(TITLE_POKER_MS);
+	await poker.expireGames(r.client, r.ctx);
+	assert.equal(t.shop.holder('g', 'champion').userId, 'carol');
+	assert.equal(t.stakes.open().length, 0);
 });
 
 test('refuses to start when the holder cannot cover the bet or someone is busy', async () => {

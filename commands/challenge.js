@@ -19,6 +19,7 @@ async function start(interaction, ctx) {
 
 	const verdict = challenges.check(guildId, item.id, user.id);
 	if (!verdict.ok) return interaction.reply(ephemeral(verdict.reason));
+	if (ctx.titleGames.activeFor(guildId, item.id)) return interaction.reply(ephemeral('A game for that title is being played right now. Try again when it ends.'));
 	const holder = await interaction.client.users.fetch(verdict.holderId).catch(() => null);
 	if (!holder) return interaction.reply(ephemeral('I can\'t find the current holder.'));
 
