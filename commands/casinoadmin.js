@@ -19,7 +19,9 @@ module.exports = {
 		.addSubcommand((s) => s.setName('clear-profile').setDescription('Remove someone\'s blurb and victory line')
 			.addUserOption((o) => o.setName('user').setDescription('Whose text to clear').setRequired(true))),
 
-	async execute(interaction, { profiles, settings, stakes, busy }) {
+	async execute(interaction, {
+		profiles, settings, stakes, busy, titleGames,
+	}) {
 		if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
 			return interaction.reply(ephemeral('You need the Manage Server permission.'));
 		}
@@ -36,7 +38,8 @@ module.exports = {
 		const target = interaction.options.getUser('user', true);
 		if (sub === 'game' || sub === 'reset') {
 			const lock = `${interaction.guildId}:${target.id}`;
-			const open = stakes.open().filter((r) => r.guild_id === interaction.guildId && r.user_id === target.id);
+			const saved = new Set(titleGames.stakeIds());
+			const open = stakes.open().filter((r) => r.guild_id === interaction.guildId && r.user_id === target.id && !saved.has(r.id));
 			const locked = busy.has(lock);
 			const describe = open.map((r) => `${money(r.amount)} on ${r.reason} (since ${r.created_at})`).join('; ');
 			if (sub === 'game') {
